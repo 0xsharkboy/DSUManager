@@ -20,6 +20,16 @@ public final class ThemeUtil {
         return mode == Configuration.UI_MODE_NIGHT_YES;
     }
 
+    /**
+     * 应用主题资源（浅色 / 深色）到窗口，让系统 AlertDialog 的标题、消息、按钮
+     * 也跟随应用的亮暗主题；否则浅色下系统对话框仍是白字白底。
+     */
+    public static void applyDialogTheme(Context c) {
+        if (c == null) return;
+        c.setTheme(isDark(c) ? android.R.style.Theme_Material_Dialog_Alert
+                : android.R.style.Theme_Material_Light_Dialog_Alert);
+    }
+
     public static boolean isDynamicSupported(Context c) {
         if (android.os.Build.VERSION.SDK_INT < 31) return false;
         try {

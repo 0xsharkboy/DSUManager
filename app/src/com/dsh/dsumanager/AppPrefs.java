@@ -74,5 +74,15 @@ public final class AppPrefs {
         p(c).edit().putString("slot_order", order).apply();
     }
 
+    // 主系统名称缓存（在 DSU 中读不到主系统属性，用上次主系统记录的名称）
+    public static String mainName(Context c) {
+        return p(c).getString("main_name_cache", "");
+    }
+
+    public static void setMainName(Context c, String v) {
+        if (v == null || v.isEmpty()) return;
+        p(c).edit().putString("main_name_cache", v).apply();
+    }
+
     private AppPrefs() {}
 }

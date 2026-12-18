@@ -70,6 +70,7 @@ public class MainActivity extends Activity {
     private final ArrayList<String> slotOrder = new ArrayList<>();
     private boolean monetSnapshot;
     private int seedSnapshot;
+    private boolean darkSnapshot;
     private File imageCache;
     private String pendingLogText;
     private String pendingLogName;
@@ -91,6 +92,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         monetSnapshot = AppPrefs.monet(this);
         seedSnapshot = AppPrefs.seedColor(this);
+        darkSnapshot = ThemeUtil.isDark(this);
         P = ThemeUtil.palette(this);
         dark = ThemeUtil.isDark(this);
         imageCache = new File(getCacheDir(), "images");
@@ -111,10 +113,30 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (ThemeUtil.isDark(this) != darkSnapshot) applyThemeNow();
+    }
+
+    /** 深色 / 浅色切换：只用当前缓存的槽状态重建界面，不重新检测 DSU 槽。 */
+    private void applyThemeNow() {
+        darkSnapshot = ThemeUtil.isDark(this);
+        P = ThemeUtil.palette(this);
+        dark = darkSnapshot;
+        buildUi();
+        render();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         if (AppPrefs.monet(this) != monetSnapshot || AppPrefs.seedColor(this) != seedSnapshot) {
             recreate();
+            return;
+        }
+        // 系统深色 / 浅色切换后立即重建界面，不重新检测 DSU 槽
+        if (ThemeUtil.isDark(this) != darkSnapshot) {
+            applyThemeNow();
             return;
         }
         loadSlotOrder();
@@ -317,6 +339,9 @@ public class MainActivity extends Activity {
             ui.post(() -> {
                 state = fs;
                 activeSlot = state.activeSlot;
+                // 以 gsi_tool 的 running 为准：属性判断可能失效
+                if (state.running) inDsu = true;
+                if (!inDsu) AppPrefs.setMainName(this, EnvDetector.mainSystemName(this));
                 render();
             });
         });
@@ -326,8 +351,13 @@ public class MainActivity extends Activity {
 
     private void render() {
         bodyBox.removeAllViews();
-        String sub = "当前系统："+ EnvDetector.systemDisplayName(this);
-        if (inDsu) sub += "安装 DSU";
+        String sub;
+        if (inDsu) {
+            String slot = activeSlot == null || activeSlot.isEmpty() ? "" : activeSlot;
+            sub = "当前系统：" + (slot.isEmpty() ? "DSU" : slot + "（DSU）");
+        } else {
+            sub = "当前系统：" + EnvDetector.systemDisplayName(this);
+        }
         subtitleView.setText(sub);
 
         // DSU 状态卡
@@ -338,8 +368,13 @@ public class MainActivity extends Activity {
         head.addView(text("DSU 状态", 18f, P.onSurface, true),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         String summary;
-        if (rootMode) summary = inDsu ? "DSU 运行中" : "主系统运行中";
-        else if (shizukuMode) summary = nativeDomain() ? "Shizuku 免 Root" : "Shizuku 只读";
+        if (rootMode) {
+            if (inDsu) {
+                summary = "DSU 运行中" + (activeSlot == null || activeSlot.isEmpty() ? "" : "：" + activeSlot);
+            } else {
+                summary = "主系统运行中";
+            }
+        } else if (shizukuMode) summary = nativeDomain() ? "Shizuku 免 Root" : "Shizuku 只读";
         else summary = noRootMode ? "无 Root 只读" : "未授权";
         head.addView(chip(summary, P.secondaryContainer, P.onSecondaryContainer));
         st.addView(head);
@@ -409,7 +444,7 @@ public class MainActivity extends Activity {
             }
         }
 
-        TextView footer = text("DSU Manager v2.4　·　开发者：XZY / 大肥鱼", 11f, P.onSurfaceVariant, false);
+        TextView footer = text("DSU Manager v2.5　·　开发者：XZY / 大肥鱼", 11f, P.onSurfaceVariant, false);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, dp(14), 0, dp(8));
         bodyBox.addView(footer);
@@ -430,9 +465,10 @@ public class MainActivity extends Activity {
                 mainRunning ? Color.WHITE : P.onSurfaceVariant));
         c.addView(head);
 
-        String name = EnvDetector.mainSystemName(this);
+        String name = inDsu ? AppPrefs.mainName(this) : EnvDetector.mainSystemName(this);
+        if (name == null || name.isEmpty()) name = "主系统";
         String meta = name + "\nAndroid " + android.os.Build.VERSION.RELEASE;
-        if (inDsu) meta = "未运行（当前在 DSU 中）\n" + name + " · Android " + android.os.Build.VERSION.RELEASE;
+        if (inDsu) meta = "未运行（当前在 DSU 中）\n" + name;
         TextView m = text(meta, 12f, P.onSurfaceVariant, false);
         m.setPadding(0, dp(8), 0, 0);
         c.addView(m);
@@ -449,6 +485,7 @@ public class MainActivity extends Activity {
     }
 
     private void confirmRebootFromMainCard() {
+        ThemeUtil.applyDialogTheme(this);
         new AlertDialog.Builder(this)
                 .setTitle(inDsu ? "重启到主系统？" : "重启手机？")
                 .setMessage(inDsu
@@ -564,6 +601,7 @@ public class MainActivity extends Activity {
     }
 
     private void confirmDelete(DsuManager.Slot s) {
+        ThemeUtil.applyDialogTheme(this);
         new AlertDialog.Builder(this)
                 .setTitle("删除槽 " + s.name + "？")
                 .setMessage("会永久删除该槽的系统镜像和 userdata，不可恢复。")
@@ -642,6 +680,7 @@ public class MainActivity extends Activity {
                     "安装 system.img / zip / tar / gz（原生安装，DSU Sideloader 方式）"
             };
         }
+        ThemeUtil.applyDialogTheme(this);
         AlertDialog dlg = new AlertDialog.Builder(this)
                 .setTitle("安装 DSU")
                 .setItems(items, (d, which) -> {
@@ -655,6 +694,7 @@ public class MainActivity extends Activity {
     }
 
     private void pickImageFile() {
+        ThemeUtil.applyDialogTheme(this);
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
@@ -663,6 +703,7 @@ public class MainActivity extends Activity {
     }
 
     private void pickFolder() {
+        ThemeUtil.applyDialogTheme(this);
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         startActivityForResult(i, REQ_TREE);
@@ -914,6 +955,7 @@ public class MainActivity extends Activity {
             DsuManager.Slot s = state.slots.get(i);
             names[i + 1] = s.name + (s.name.equals(activeSlot) ? "（当前）" : "");
         }
+        ThemeUtil.applyDialogTheme(this);
         new AlertDialog.Builder(this)
                 .setTitle("重启到")
                 .setItems(names, (d, which) -> {
@@ -935,6 +977,7 @@ public class MainActivity extends Activity {
         }
         String[] names = new String[state.slots.size()];
         for (int i = 0; i < state.slots.size(); i++) names[i] = state.slots.get(i).name;
+        ThemeUtil.applyDialogTheme(this);
         new AlertDialog.Builder(this)
                 .setTitle("重启到哪个 DSU 槽？")
                 .setItems(names, (d, which) -> askRebootToDsu(names[which]))
@@ -946,6 +989,7 @@ public class MainActivity extends Activity {
         String msg = inDsu
                 ? "将切换到该 DSU 槽并立即重启。"
                 : "将启用该槽并立即重启，仅本次启动；下次开机会回到主系统。";
+        ThemeUtil.applyDialogTheme(this);
         new AlertDialog.Builder(this)
                 .setTitle("重启到 DSU「" + slot + "」？")
                 .setMessage(msg)
@@ -974,8 +1018,9 @@ public class MainActivity extends Activity {
         return "native".equals(AppPrefs.installDomain(this));
     }
 
-    private void showNativeLaunchedDialog() {        AlertDialog dlg = new AlertDialog.Builder(this)
-                .setTitle("已调起系统 DSU 安装器")
+    private void showNativeLaunchedDialog() {
+        ThemeUtil.applyDialogTheme(this);
+        AlertDialog dlg = new AlertDialog.Builder(this)                .setTitle("已调起系统 DSU 安装器")
                 .setMessage("请在系统弹出的「动态系统更新」确认框里点「安装」。"
                         + "安装完成后可通过系统通知直接启动 DSU；回到本应用刷新即可看到新槽位。")
                 .setPositiveButton("知道了", null)
@@ -1003,7 +1048,7 @@ public class MainActivity extends Activity {
         }
         boolean detail = AppPrefs.showInstallDetails(this);
         final InstallLogger log = new InstallLogger(this, slot);
-        log.add("=== DSU Manager 2.4 安装开始 ===");
+        log.add("=== DSU Manager 2.5 安装开始 ===");
         log.add("slot=" + slot + " userdata=" + DsuManager.fmtBytes(userdataBytes)
                 + " domain=" + AppPrefs.installDomain(this));
 
@@ -1263,6 +1308,7 @@ public class MainActivity extends Activity {
     // ---------------- 结果对话框 ----------------
 
     private void showSuccessDialog(String slot, int parts, InstallLogger log) {
+        ThemeUtil.applyDialogTheme(this);
         AlertDialog dlg = new AlertDialog.Builder(this)
                 .setTitle("安装成功")
                 .setMessage("已安装到 DSU 槽「" + slot + "」\n共 " + parts + " 个分区。")
@@ -1294,6 +1340,7 @@ public class MainActivity extends Activity {
     }
 
     private void showSoftwareFallbackDialog(String reason, InstallLogger log, String slot, long userdataBytes) {
+        ThemeUtil.applyDialogTheme(this);
         AlertDialog dlg = new AlertDialog.Builder(this)
                 .setTitle("软件安装失败")
                 .setMessage(reason + "\n\n"
@@ -1319,6 +1366,7 @@ public class MainActivity extends Activity {
             msg.append('\n');
             for (int i = 0; i < Math.min(6, extra.size()); i++) msg.append(extra.get(i)).append('\n');
         }
+        ThemeUtil.applyDialogTheme(this);
         AlertDialog.Builder b = new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setMessage(msg.toString())

@@ -58,12 +58,14 @@ public class SettingsActivity extends Activity {
     private final ArrayList<String> slotOrder = new ArrayList<>();
     private boolean monetSnapshot;
     private int seedSnapshot;
+    private boolean darkSnapshot;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         monetSnapshot = AppPrefs.monet(this);
         seedSnapshot = AppPrefs.seedColor(this);
+        darkSnapshot = ThemeUtil.isDark(this);
         P = ThemeUtil.palette(this);
         dark = ThemeUtil.isDark(this);
         buildUi();
@@ -86,7 +88,27 @@ public class SettingsActivity extends Activity {
             recreate();
             return;
         }
+        // 系统深色 / 浅色切换后立即重建界面，不重新检测 DSU 槽
+        if (ThemeUtil.isDark(this) != darkSnapshot) {
+            applyThemeNow();
+            return;
+        }
         detectEnv();
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (ThemeUtil.isDark(this) != darkSnapshot) applyThemeNow();
+    }
+
+    /** 深色 / 浅色切换：只用当前缓存的槽状态重建界面，不重新检测 DSU 槽。 */
+    private void applyThemeNow() {
+        darkSnapshot = ThemeUtil.isDark(this);
+        P = ThemeUtil.palette(this);
+        dark = darkSnapshot;
+        buildUi();
+        renderSlots();
     }
 
     // ---------------- UI 基础 ----------------
@@ -547,6 +569,7 @@ public class SettingsActivity extends Activity {
                             + (s.name.equals(st.activeSlot) ? "（活动中）" : "")
                             + "　·　" + DsuManager.fmtBytes(s.totalKB * 1024);
                 }
+                ThemeUtil.applyDialogTheme(this);
                 new AlertDialog.Builder(this)
                         .setTitle("选择要备份的槽位")
                         .setItems(items, (d, which) -> confirmBackup(st.slots.get(which).name))
@@ -566,6 +589,7 @@ public class SettingsActivity extends Activity {
         long kb = 0;
         for (DsuManager.Slot s : state.slots) if (s.name.equals(slot)) kb = s.totalKB;
         String size = kb > 0 ? DsuManager.fmtBytes(kb * 1024) : "未知";
+        ThemeUtil.applyDialogTheme(this);
         new AlertDialog.Builder(this)
                 .setTitle("备份「" + slot + "」？")
                 .setMessage("包含系统镜像与 userdata，占用约 " + size + "。\n"
@@ -589,6 +613,7 @@ public class SettingsActivity extends Activity {
                             dir = line.trim().substring("BACKUP_OK ".length()).trim();
                         }
                     }
+                    ThemeUtil.applyDialogTheme(this);
                     new AlertDialog.Builder(this)
                             .setTitle("备份完成")
                             .setMessage(dir.replace("/data/media/0/", "/sdcard/"))
@@ -612,6 +637,7 @@ public class SettingsActivity extends Activity {
                 if (list.isEmpty()) { toast("还没有备份"); return; }
                 String[] items = new String[list.size()];
                 for (int i = 0; i < list.size(); i++) items[i] = list.get(i).display();
+                ThemeUtil.applyDialogTheme(this);
                 new AlertDialog.Builder(this)
                         .setTitle("选择要恢复的备份")
                         .setItems(items, (d, which) -> confirmRestore(list.get(which)))
@@ -623,6 +649,7 @@ public class SettingsActivity extends Activity {
 
     private void confirmRestore(DsuBackup.Backup b) {
         final String slot = b.slot.isEmpty() ? b.name : b.slot;
+        ThemeUtil.applyDialogTheme(this);
         new AlertDialog.Builder(this)
                 .setTitle("恢复到「" + slot + "」？")
                 .setMessage("会覆盖该槽现有的系统镜像与 userdata，不可撤销。\n"
@@ -641,6 +668,7 @@ public class SettingsActivity extends Activity {
             ui.post(() -> {
                 if (out.contains("RESTORE_OK")) {
                     detectEnv();
+                    ThemeUtil.applyDialogTheme(this);
                     new AlertDialog.Builder(this)
                             .setTitle("恢复完成")
                             .setMessage("是否现在启用「" + slot + "」并重启？")
@@ -678,6 +706,7 @@ public class SettingsActivity extends Activity {
         else if (out.contains("ERR_RENAME")) reason = "重命名备份目录失败";
         String tail = out == null ? "" : out.trim();
         if (tail.length() > 800) tail = tail.substring(tail.length() - 800);
+        ThemeUtil.applyDialogTheme(this);
         new AlertDialog.Builder(this)
                 .setTitle("操作失败")
                 .setMessage(reason + "\n\n" + tail)
@@ -746,8 +775,8 @@ public class SettingsActivity extends Activity {
     private LinearLayout aboutCard() {
         LinearLayout c = card(P.surfaceContainer);
         c.addView(text("关于", 16f, P.onSurface, true));
-        c.addView(text("DSU Manager v2.4", 12f, P.onSurfaceVariant, false));
-        c.addView(settingRow("更新日志", "1.0 → 2.4", v -> showChangelog()));
+        c.addView(text("DSU Manager v2.5", 12f, P.onSurfaceVariant, false));
+        c.addView(settingRow("更新日志", "1.0 → 2.5", v -> showChangelog()));
         c.addView(settingRow("GitHub 仓库", "github.com/XZY-01/DSUManager",
                 v -> openUrl("https://github.com/XZY-01/DSUManager")));
         c.addView(devRow("XZY", "酷安主页", "https://www.coolapk.com/u/28096321", R.drawable.dev_xzy));
@@ -883,6 +912,7 @@ public class SettingsActivity extends Activity {
         int current;
         if (AppPrefs.seedColor(this) != 0) current = 2;
         else current = (AppPrefs.monet(this) && ThemeUtil.isDynamicSupported(this)) ? 0 : 1;
+        ThemeUtil.applyDialogTheme(this);
         new AlertDialog.Builder(this)
                 .setTitle("更改主题色")
                 .setSingleChoiceItems(COLOR_NAMES, -1, (d, which) -> {
@@ -909,6 +939,7 @@ public class SettingsActivity extends Activity {
                 "原生安装（DSU Sideloader 方式，Shizuku 免 Root，仅单 system.img）"
         };
         int cur = "native".equals(AppPrefs.installDomain(this)) ? 1 : 0;
+        ThemeUtil.applyDialogTheme(this);
         new AlertDialog.Builder(this)
                 .setTitle("安装")
                 .setSingleChoiceItems(items, cur, (d, which) -> {
@@ -922,6 +953,11 @@ public class SettingsActivity extends Activity {
 
     private void showChangelog() {
         String text = "DSU Manager 更新日志\n\n"
+                + "2.5（2026-12）\n"
+                + "· 新增深色 / 浅色即时切换：系统切换后界面立即刷新，不重启应用、不重新检测 DSU 槽\n"
+                + "· 修复浅色模式下弹窗背景与文字颜色异常\n"
+                + "· 按启动槽显示当前运行的系统，DSU 中不再把主系统显示为运行中\n"
+                + "\n"
                 + "2.4（2026-11）\n"
                 + "· 设置页新增 DSU 备份：可选择槽位备份（含 userdata）到 Download/DSUManager/backups\n"
                 + "· 新增备份恢复：可覆盖恢复到同名槽并直接启用重启\n"
@@ -1006,6 +1042,7 @@ public class SettingsActivity extends Activity {
                 + "1.3（2026-11）\n· 整包 ROM 多分区安装\n\n"
                 + "1.2（2026-11）\n· 安装稳定性修复、图标\n\n"
                 + "1.0（2026-11）\n· 初版多 DSU 槽管理";;
+        ThemeUtil.applyDialogTheme(this);
         new AlertDialog.Builder(this)
                 .setTitle("更新日志")
                 .setMessage(text)
