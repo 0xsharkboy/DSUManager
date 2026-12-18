@@ -211,7 +211,6 @@ public class SettingsActivity extends Activity {
         content.addView(appearanceCard(), cardParams());
         content.addView(installCard(), cardParams());
         content.addView(backupCard(), cardParams());
-        content.addView(experimentalCard(), cardParams());
         content.addView(aboutCard(), cardParams());
 
         Window w = getWindow();
@@ -236,7 +235,7 @@ public class SettingsActivity extends Activity {
         io.execute(() -> {
             boolean su = RootShell.findSu() != null;
             boolean rootOk = false;
-            if (su && !AppPrefs.noRootMode(this)) {
+            if (su && !"native".equals(AppPrefs.installDomain(this))) {
                 RootShell.Result id = RootShell.runRoot("id", 20);
                 rootOk = id.ok() && id.out.contains("uid=0");
             }
@@ -505,21 +504,9 @@ public class SettingsActivity extends Activity {
         c.addView(settingRow("安装域",
                 "native".equals(AppPrefs.installDomain(this)) ? "原生安装（免 Root）" : "软件安装（需 Root）",
                 v -> showDomainDialog()));
-        return c;
-    }
-
-    private LinearLayout experimentalCard() {
-        LinearLayout c = card(P.surfaceContainer);
-        c.addView(text("实验性功能", 16f, P.onSurface, true));
-        c.addView(switchRow("无 Root 模式（实验）", "仅识别环境与只读查看；安装需要 Root",
-                AppPrefs.noRootMode(this), v -> {
-                    AppPrefs.setNoRootMode(this, v);
-                    toast(v ? "已开启无 Root 模式" : "已关闭无 Root 模式");
-                    detectEnv();
-                }));
         TextView hint = text(EnvDetector.hasShizuku(this)
-                ? "已集成 Shizuku SDK：无 Root 时授权后可只读查看槽位，并可把安装域设为「原生安装」免 Root 安装单个 system.img；启停/删除仍需 Root。"
-                : "安装 Shizuku 并授权后，无 Root 也能只读查看槽位，并用「原生安装」免 Root 安装单个 system.img；启停/删除仍需 Root。",
+                ? "已集成 Shizuku SDK：安装域选择「原生安装」即使用无 Root 模式，通过 Shizuku 授权只读查看槽位并免 Root 安装单个 system.img；启停/删除仍需 Root。"
+                : "安装 Shizuku 并授权后，安装域选择「原生安装」即使用无 Root 模式，可只读查看槽位并免 Root 安装单个 system.img；启停/删除仍需 Root。",
                 11f, P.onSurfaceVariant, false);
         hint.setPadding(dp(4), dp(6), dp(4), 0);
         c.addView(hint);
@@ -775,8 +762,8 @@ public class SettingsActivity extends Activity {
     private LinearLayout aboutCard() {
         LinearLayout c = card(P.surfaceContainer);
         c.addView(text("关于", 16f, P.onSurface, true));
-        c.addView(text("DSU Manager v2.5", 12f, P.onSurfaceVariant, false));
-        c.addView(settingRow("更新日志", "1.0 → 2.5", v -> showChangelog()));
+        c.addView(text("DSU Manager v2.6", 12f, P.onSurfaceVariant, false));
+        c.addView(settingRow("更新日志", "1.0 → 2.6", v -> showChangelog()));
         c.addView(settingRow("GitHub 仓库", "github.com/XZY-01/DSUManager",
                 v -> openUrl("https://github.com/XZY-01/DSUManager")));
         c.addView(devRow("XZY", "酷安主页", "https://www.coolapk.com/u/28096321", R.drawable.dev_xzy));
@@ -936,7 +923,7 @@ public class SettingsActivity extends Activity {
     private void showDomainDialog() {
         String[] items = {
                 "软件安装（super / 整包多分区，需要 Root）",
-                "原生安装（DSU Sideloader 方式，Shizuku 免 Root，仅单 system.img）"
+                "原生安装（无 Root 模式，Shizuku 免 Root，仅单 system.img）"
         };
         int cur = "native".equals(AppPrefs.installDomain(this)) ? 1 : 0;
         ThemeUtil.applyDialogTheme(this);
@@ -953,6 +940,15 @@ public class SettingsActivity extends Activity {
 
     private void showChangelog() {
         String text = "DSU Manager 更新日志\n\n"
+                + "2.6（2026-12）\n"
+                + "· 移除「无 Root 模式」开关：安装域选「原生安装」即使用无 Root 模式（Shizuku）\n"
+                + "\n"
+                + "2.5.2（2026-12）\n"
+                + "· 移除「实验性功能」卡片，「无 Root 模式」合并到安装设置\n"
+                + "\n"
+                + "2.5.1（2026-12）\n"
+                + "· 主系统卡片移除「重启手机」按钮\n"
+                + "\n"
                 + "2.5（2026-12）\n"
                 + "· 新增深色 / 浅色即时切换：系统切换后界面立即刷新，不重启应用、不重新检测 DSU 槽\n"
                 + "· 修复浅色模式下弹窗背景与文字颜色异常\n"

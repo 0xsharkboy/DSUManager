@@ -295,7 +295,7 @@ public class MainActivity extends Activity {
     // ---------------- 环境检测 ----------------
 
     private void detectEnvAndRefresh() {
-        noRootMode = AppPrefs.noRootMode(this);
+        noRootMode = nativeDomain();
         io.execute(() -> {
             boolean su = RootShell.findSu() != null;
             boolean rootOk = false;
@@ -375,7 +375,7 @@ public class MainActivity extends Activity {
                 summary = "主系统运行中";
             }
         } else if (shizukuMode) summary = nativeDomain() ? "Shizuku 免 Root" : "Shizuku 只读";
-        else summary = noRootMode ? "无 Root 只读" : "未授权";
+        else summary = "未授权";
         head.addView(chip(summary, P.secondaryContainer, P.onSecondaryContainer));
         st.addView(head);
 
@@ -406,16 +406,16 @@ public class MainActivity extends Activity {
         // 槽位
         if (!rootMode && !shizukuMode) {
             LinearLayout c = card(P.surfaceContainer);
-            c.addView(text(noRootMode ? "无 Root 模式（实验）" : "需要 Root 权限", 16f, P.onSurface, true));
+            c.addView(text(noRootMode ? "原生安装（免 Root）" : "需要 Root 权限", 16f, P.onSurface, true));
             StringBuilder sb = new StringBuilder();
             if (noRootMode) {
-                sb.append("当前仅识别环境，槽位管理/安装需要 Root。\n环境：");
+                sb.append("安装域为「原生安装」，使用无 Root 模式：需 Shizuku 授权。\n环境：");
                 sb.append(inDsu ? "DSU 运行中" : "主系统");
-                sb.append("\n如已安装 Shizuku，可先用 Shizuku 提供 shell 权限后再试。");
+                sb.append("\n安装 Shizuku 并授权后可只读查看槽位，并免 Root 安装单个 system.img。");
             } else {
                 sb.append("请先在 KernelSU / Magisk / Apatch 中允许本应用 root 请求。\n");
                 if (EnvDetector.hasShizuku(this)) {
-                    sb.append("检测到 Shizuku：可在设置中开启“无 Root 模式（实验）”。");
+                    sb.append("检测到 Shizuku：可在设置中把安装域切到「原生安装」以获得免 Root 能力。");
                 }
             }
             TextView t = text(sb.toString(), 12f, P.onSurfaceVariant, false);
@@ -444,7 +444,7 @@ public class MainActivity extends Activity {
             }
         }
 
-        TextView footer = text("DSU Manager v2.5　·　开发者：XZY / 大肥鱼", 11f, P.onSurfaceVariant, false);
+        TextView footer = text("DSU Manager v2.6　·　开发者：XZY / 大肥鱼", 11f, P.onSurfaceVariant, false);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, dp(14), 0, dp(8));
         bodyBox.addView(footer);
@@ -473,11 +473,11 @@ public class MainActivity extends Activity {
         m.setPadding(0, dp(8), 0, 0);
         c.addView(m);
 
-        if (rootMode) {
+        if (rootMode && inDsu) {
             LinearLayout actions = new LinearLayout(this);
             actions.setOrientation(LinearLayout.HORIZONTAL);
             actions.setPadding(0, dp(12), 0, 0);
-            actions.addView(actionButton(inDsu ? "重启到主系统" : "重启手机",
+            actions.addView(actionButton("重启到主系统",
                     P.onPrimary, P.primary, v -> confirmRebootFromMainCard()));
             c.addView(actions);
         }
@@ -1048,7 +1048,7 @@ public class MainActivity extends Activity {
         }
         boolean detail = AppPrefs.showInstallDetails(this);
         final InstallLogger log = new InstallLogger(this, slot);
-        log.add("=== DSU Manager 2.5 安装开始 ===");
+        log.add("=== DSU Manager 2.6 安装开始 ===");
         log.add("slot=" + slot + " userdata=" + DsuManager.fmtBytes(userdataBytes)
                 + " domain=" + AppPrefs.installDomain(this));
 

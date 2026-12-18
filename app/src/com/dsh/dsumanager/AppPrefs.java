@@ -39,15 +39,6 @@ public final class AppPrefs {
         p(c).edit().putString("main_name_mode", v).apply();
     }
 
-    // 无 Root 模式（实验）
-    public static boolean noRootMode(Context c) {
-        return p(c).getBoolean("no_root_mode", false);
-    }
-
-    public static void setNoRootMode(Context c, boolean v) {
-        p(c).edit().putBoolean("no_root_mode", v).apply();
-    }
-
     // 主题：monet 跟随系统；seed 自定义颜色（0=默认）
     public static boolean monet(Context c) {
         return p(c).getBoolean("monet", true);
