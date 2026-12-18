@@ -20,6 +20,8 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -35,11 +37,17 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+
+import org.json.JSONObject;
 
 /** DSU Manager 2.0 应用设置 */
 public class SettingsActivity extends Activity {
@@ -486,7 +494,7 @@ public class SettingsActivity extends Activity {
         for (int i = 2; i < COLOR_VALUES.length; i++) {
             if (COLOR_VALUES[i] == seed) return COLOR_NAMES[i];
         }
-        return "自定义颜色";
+        return String.format(Locale.US, "自定义颜色 #%06X", seed & 0xFFFFFF);
     }
 
     private LinearLayout appearanceCard() {
@@ -762,8 +770,9 @@ public class SettingsActivity extends Activity {
     private LinearLayout aboutCard() {
         LinearLayout c = card(P.surfaceContainer);
         c.addView(text("关于", 16f, P.onSurface, true));
-        c.addView(text("DSU Manager v2.6", 12f, P.onSurfaceVariant, false));
-        c.addView(settingRow("更新日志", "1.0 → 2.6", v -> showChangelog()));
+        c.addView(text("DSU Manager v2.7", 12f, P.onSurfaceVariant, false));
+        c.addView(settingRow("更新日志", "1.0 → 2.7", v -> showChangelog()));
+        c.addView(settingRow("检查更新", "当前 v" + currentVersionName(), v -> checkUpdate()));
         c.addView(settingRow("GitHub 仓库", "github.com/XZY-01/DSUManager",
                 v -> openUrl("https://github.com/XZY-01/DSUManager")));
         c.addView(devRow("XZY", "酷安主页", "https://www.coolapk.com/u/28096321", R.drawable.dev_xzy));
@@ -899,16 +908,23 @@ public class SettingsActivity extends Activity {
         int current;
         if (AppPrefs.seedColor(this) != 0) current = 2;
         else current = (AppPrefs.monet(this) && ThemeUtil.isDynamicSupported(this)) ? 0 : 1;
+        final String[] names = new String[COLOR_NAMES.length + 1];
+        System.arraycopy(COLOR_NAMES, 0, names, 0, COLOR_NAMES.length);
+        names[COLOR_NAMES.length] = "自定义颜色…";
         ThemeUtil.applyDialogTheme(this);
         new AlertDialog.Builder(this)
                 .setTitle("更改主题色")
-                .setSingleChoiceItems(COLOR_NAMES, -1, (d, which) -> {
+                .setSingleChoiceItems(names, -1, (d, which) -> {
                     if (which == 0) {
                         AppPrefs.setMonet(this, true);
                         AppPrefs.setSeedColor(this, 0);
                     } else if (which == 1) {
                         AppPrefs.setMonet(this, false);
                         AppPrefs.setSeedColor(this, 0);
+                    } else if (which == COLOR_NAMES.length) {
+                        d.dismiss();
+                        showCustomColorDialog();
+                        return;
                     } else {
                         AppPrefs.setMonet(this, false);
                         AppPrefs.setSeedColor(this, COLOR_VALUES[which]);
@@ -917,6 +933,163 @@ public class SettingsActivity extends Activity {
                     recreate();
                 })
                 .setNegativeButton("取消", null)
+                .show();
+    }
+
+    /** 解析 #RGB / #RRGGBB 颜色；无效返回 0。 */
+    private static int parseHexColor(String s) {
+        if (s == null) return 0;
+        s = s.trim();
+        if (s.startsWith("#")) s = s.substring(1);
+        if (s.length() == 3) {
+            s = "" + s.charAt(0) + s.charAt(0) + s.charAt(1) + s.charAt(1) + s.charAt(2) + s.charAt(2);
+        }
+        if (s.length() != 6) return 0;
+        try {
+            return 0xFF000000 | Integer.parseInt(s, 16);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private void showCustomColorDialog() {
+        int seed = AppPrefs.seedColor(this);
+        String init = seed == 0 ? "#3F51B5" : String.format(Locale.US, "#%06X", seed & 0xFFFFFF);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(24), dp(20), dp(24), dp(8));
+        box.addView(text("自定义主题色", 18f, P.onSurface, true));
+        TextView tip = text("输入十六进制颜色，例如 #4CAF50 或 #ABC", 12f, P.onSurfaceVariant, false);
+        tip.setPadding(0, dp(6), 0, dp(10));
+        box.addView(tip);
+        final EditText in = new EditText(this);
+        in.setText(init);
+        in.setSingleLine(true);
+        in.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        in.setTextColor(P.onSurface);
+        in.setBackground(roundedStroke(P.surfaceVariant, 12, P.outline, 1));
+        in.setPadding(dp(12), dp(8), dp(12), dp(8));
+        box.addView(in);
+        final View swatch = new View(this);
+        swatch.setBackground(rounded(parseHexColor(init) != 0 ? parseHexColor(init) : 0xFF3F51B5, 12));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+        lp.topMargin = dp(10);
+        box.addView(swatch, lp);
+        in.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) { }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                int c = parseHexColor(s.toString());
+                if (c != 0) swatch.setBackground(rounded(c, 12));
+            }
+        });
+        ThemeUtil.applyDialogTheme(this);
+        AlertDialog dlg = new AlertDialog.Builder(this)
+                .setView(box)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("应用", null)
+                .create();
+        dlg.setOnShowListener(d -> dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            int c = parseHexColor(in.getText().toString());
+            if (c == 0) { toast("颜色格式无效，请输入 #RRGGBB"); return; }
+            AppPrefs.setMonet(this, false);
+            AppPrefs.setSeedColor(this, c);
+            dlg.dismiss();
+            recreate();
+        }));
+        dlg.show();
+    }
+
+    private String currentVersionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    private static int[] parseVer(String v) {
+        if (v == null) v = "";
+        v = v.trim();
+        if (v.startsWith("v") || v.startsWith("V")) v = v.substring(1);
+        String[] p = v.split("[^0-9]+");
+        int[] r = new int[3];
+        for (int i = 0; i < r.length && i < p.length; i++) {
+            try {
+                r[i] = Integer.parseInt(p[i]);
+            } catch (Exception ignored) { }
+        }
+        return r;
+    }
+
+    private static int compareVer(String a, String b) {
+        int[] x = parseVer(a), y = parseVer(b);
+        for (int i = 0; i < 3; i++) {
+            if (x[i] != y[i]) return x[i] - y[i];
+        }
+        return 0;
+    }
+
+    /** 从 GitHub Releases 检测最新版本。 */
+    private void checkUpdate() {
+        toast("正在检查更新…");
+        io.execute(() -> {
+            String tag = "", body = "", url = "";
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(
+                        "https://api.github.com/repos/XZY-01/DSUManager/releases/latest").openConnection();
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(15000);
+                c.setRequestProperty("User-Agent", "DSUManager");
+                c.setRequestProperty("Accept", "application/vnd.github+json");
+                int code = c.getResponseCode();
+                if (code != 200) throw new RuntimeException("HTTP " + code);
+                StringBuilder sb = new StringBuilder();
+                try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"))) {
+                    String line;
+                    while ((line = r.readLine()) != null) sb.append(line);
+                }
+                c.disconnect();
+                JSONObject j = new JSONObject(sb.toString());
+                tag = j.optString("tag_name", "");
+                body = j.optString("body", "");
+                url = j.optString("html_url", "");
+            } catch (Throwable t) {
+                final String err = String.valueOf(t.getMessage());
+                ui.post(() -> toast("检查更新失败：" + err));
+                return;
+            }
+            final String fTag = tag, fBody = body, fUrl = url;
+            ui.post(() -> showUpdateResult(fTag, fBody, fUrl));
+        });
+    }
+
+    private void showUpdateResult(String tag, String body, String url) {
+        String cur = currentVersionName();
+        if (tag == null || tag.isEmpty()) { toast("检查更新失败：无版本信息"); return; }
+        ThemeUtil.applyDialogTheme(this);
+        if (compareVer(tag, cur) <= 0) {
+            new AlertDialog.Builder(this)
+                    .setTitle("检查更新")
+                    .setMessage("当前已是最新版本：" + cur + "\n（GitHub 最新：" + tag + "）")
+                    .setPositiveButton("知道了", null)
+                    .show();
+            return;
+        }
+        String shown = body == null ? "" : body.trim();
+        if (shown.isEmpty()) shown = "发现新版本 " + tag;
+        final String link = (url == null || url.isEmpty())
+                ? "https://github.com/XZY-01/DSUManager/releases/latest" : url;
+        new AlertDialog.Builder(this)
+                .setTitle("发现新版本 " + tag)
+                .setMessage(shown)
+                .setNegativeButton("关闭", null)
+                .setPositiveButton("前往下载", (d, w) -> openUrl(link))
                 .show();
     }
 
@@ -940,6 +1113,10 @@ public class SettingsActivity extends Activity {
 
     private void showChangelog() {
         String text = "DSU Manager 更新日志\n\n"
+                + "2.7（2026-12）\n"
+                + "· 新增软件更新：从 GitHub Releases 检测最新版本\n"
+                + "· 新增主题色自定义取色：主题色里选「自定义颜色」输入十六进制颜色\n"
+                + "\n"
                 + "2.6（2026-12）\n"
                 + "· 移除「无 Root 模式」开关：安装域选「原生安装」即使用无 Root 模式（Shizuku）\n"
                 + "\n"
