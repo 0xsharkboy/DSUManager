@@ -370,8 +370,8 @@ public class SettingsActivity extends Activity {
         if (inDsu && s.name.equals(activeSlot)) { toast("不能重命名正在运行的系统"); return; }
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(24), dp(20), dp(24), dp(8));
-        box.addView(text("重命名槽 " + s.name, 18f, P.onSurface, true));
+        box.setPadding(dp(24), dp(24), dp(24), dp(8));
+        box.addView(text("重命名槽 " + s.name, 24f, P.onSurface, true));
         EditText in = new EditText(this);
         in.setText(s.name);
         in.setSingleLine(true);
@@ -380,7 +380,7 @@ public class SettingsActivity extends Activity {
         in.setBackground(roundedStroke(P.surfaceVariant, 12, P.outline, 1));
         in.setPadding(dp(12), dp(8), dp(12), dp(8));
         box.addView(in);
-        AlertDialog dlg = new AlertDialog.Builder(this)
+        AlertDialog dlg = new M3Dialog.Builder(this)
                 .setView(box)
                 .setNegativeButton("取消", null)
                 .setPositiveButton("重命名", null)
@@ -409,8 +409,8 @@ public class SettingsActivity extends Activity {
                 int def = (int) Math.max(1, Math.min(256, Math.round(gb)));
                 LinearLayout box = new LinearLayout(this);
                 box.setOrientation(LinearLayout.VERTICAL);
-                box.setPadding(dp(24), dp(20), dp(24), dp(8));
-                box.addView(text("调整数据大小", 18f, P.onSurface, true));
+                box.setPadding(dp(24), dp(24), dp(24), dp(8));
+                box.addView(text("调整数据大小", 24f, P.onSurface, true));
                 TextView info = text("槽：" + s.name
                         + "\n当前 userdata：" + (gb < 0.1 ? "未知" : String.format(Locale.US, "%.1f GB", gb))
                         + "\n系统镜像：" + DsuManager.fmtBytes(u[0] + u[2])
@@ -427,7 +427,7 @@ public class SettingsActivity extends Activity {
                 gbIn.setBackground(roundedStroke(P.surfaceVariant, 12, P.outline, 1));
                 gbIn.setPadding(dp(12), dp(8), dp(12), dp(8));
                 box.addView(gbIn);
-                AlertDialog dlg = new AlertDialog.Builder(this)
+                AlertDialog dlg = new M3Dialog.Builder(this)
                         .setView(box)
                         .setNegativeButton("取消", null)
                         .setPositiveButton("重建", (d, w) -> {
@@ -454,13 +454,13 @@ public class SettingsActivity extends Activity {
         ProgressBar pb = new ProgressBar(this);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(24), dp(20), dp(24), dp(20));
-        box.addView(text(title, 16f, P.onSurface, true));
+        box.setPadding(dp(24), dp(24), dp(24), dp(20));
+        box.addView(text(title, 24f, P.onSurface, true));
         TextView wt = text(working, 13f, P.onSurfaceVariant, false);
         wt.setPadding(0, dp(6), 0, dp(14));
         box.addView(wt);
         box.addView(pb);
-        AlertDialog dlg = new AlertDialog.Builder(this).setView(box).setCancelable(false).create();
+        AlertDialog dlg = new M3Dialog.Builder(this).setView(box).setCancelable(false).create();
         dlg.show();
         io.execute(() -> {
             String err = null;
@@ -566,7 +566,7 @@ public class SettingsActivity extends Activity {
                             + "　·　" + DsuManager.fmtBytes(s.totalKB * 1024);
                 }
                 ThemeUtil.applyDialogTheme(this);
-                new AlertDialog.Builder(this)
+                new M3Dialog.Builder(this)
                         .setTitle("选择要备份的槽位")
                         .setItems(items, (d, which) -> confirmBackup(st.slots.get(which).name))
                         .setNegativeButton("取消", null)
@@ -586,7 +586,7 @@ public class SettingsActivity extends Activity {
         for (DsuManager.Slot s : state.slots) if (s.name.equals(slot)) kb = s.totalKB;
         String size = kb > 0 ? DsuManager.fmtBytes(kb * 1024) : "未知";
         ThemeUtil.applyDialogTheme(this);
-        new AlertDialog.Builder(this)
+        new M3Dialog.Builder(this)
                 .setTitle("备份「" + slot + "」？")
                 .setMessage("包含系统镜像与 userdata，占用约 " + size + "。\n"
                         + "保存到 Download/DSUManager/backups/，备份期间请勿断电。")
@@ -610,7 +610,7 @@ public class SettingsActivity extends Activity {
                         }
                     }
                     ThemeUtil.applyDialogTheme(this);
-                    new AlertDialog.Builder(this)
+                    new M3Dialog.Builder(this)
                             .setTitle("备份完成")
                             .setMessage(dir.replace("/data/media/0/", "/sdcard/"))
                             .setPositiveButton("知道了", null)
@@ -634,7 +634,7 @@ public class SettingsActivity extends Activity {
                 String[] items = new String[list.size()];
                 for (int i = 0; i < list.size(); i++) items[i] = list.get(i).display();
                 ThemeUtil.applyDialogTheme(this);
-                new AlertDialog.Builder(this)
+                new M3Dialog.Builder(this)
                         .setTitle("选择要恢复的备份")
                         .setItems(items, (d, which) -> confirmRestore(list.get(which)))
                         .setNegativeButton("取消", null)
@@ -646,7 +646,7 @@ public class SettingsActivity extends Activity {
     private void confirmRestore(DsuBackup.Backup b) {
         final String slot = b.slot.isEmpty() ? b.name : b.slot;
         ThemeUtil.applyDialogTheme(this);
-        new AlertDialog.Builder(this)
+        new M3Dialog.Builder(this)
                 .setTitle("恢复到「" + slot + "」？")
                 .setMessage("会覆盖该槽现有的系统镜像与 userdata，不可撤销。\n"
                         + "备份大小：" + DsuManager.fmtBytes(b.kb * 1024))
@@ -665,7 +665,7 @@ public class SettingsActivity extends Activity {
                 if (out.contains("RESTORE_OK")) {
                     detectEnv();
                     ThemeUtil.applyDialogTheme(this);
-                    new AlertDialog.Builder(this)
+                    new M3Dialog.Builder(this)
                             .setTitle("恢复完成")
                             .setMessage("是否现在启用「" + slot + "」并重启？")
                             .setNegativeButton("稍后", null)
@@ -703,7 +703,7 @@ public class SettingsActivity extends Activity {
         String tail = out == null ? "" : out.trim();
         if (tail.length() > 800) tail = tail.substring(tail.length() - 800);
         ThemeUtil.applyDialogTheme(this);
-        new AlertDialog.Builder(this)
+        new M3Dialog.Builder(this)
                 .setTitle("操作失败")
                 .setMessage(reason + "\n\n" + tail)
                 .setPositiveButton("关闭", null)
@@ -720,8 +720,8 @@ public class SettingsActivity extends Activity {
         ProgressUi(String title, String initStatus, Runnable cancelAction) {
             LinearLayout box = new LinearLayout(SettingsActivity.this);
             box.setOrientation(LinearLayout.VERTICAL);
-            box.setPadding(dp(24), dp(20), dp(24), dp(16));
-            box.addView(text(title, 16f, P.onSurface, true));
+            box.setPadding(dp(24), dp(24), dp(24), dp(16));
+            box.addView(text(title, 24f, P.onSurface, true));
             status = text(initStatus, 13f, P.onSurfaceVariant, false);
             status.setPadding(0, dp(8), 0, dp(8));
             box.addView(status);
@@ -731,7 +731,7 @@ public class SettingsActivity extends Activity {
             sv.addView(logView);
             box.addView(sv, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, dp(120)));
-            dlg = new AlertDialog.Builder(SettingsActivity.this)
+            dlg = new M3Dialog.Builder(SettingsActivity.this)
                     .setView(box)
                     .setNegativeButton("取消", (d, w) -> cancelAction.run())
                     .create();
@@ -771,8 +771,8 @@ public class SettingsActivity extends Activity {
     private LinearLayout aboutCard() {
         LinearLayout c = card(P.surfaceContainer);
         c.addView(text("关于", 16f, P.onSurface, true));
-        c.addView(text("DSU Manager v2.9", 12f, P.onSurfaceVariant, false));
-        c.addView(settingRow("更新日志", "1.0 → 2.9", v -> showChangelog()));
+        c.addView(text("DSU Manager v2.9.1", 12f, P.onSurfaceVariant, false));
+        c.addView(settingRow("更新日志", "1.0 → 2.9.1", v -> showChangelog()));
         c.addView(settingRow("检查更新", "当前 v" + currentVersionName(), v -> checkUpdate()));
         c.addView(settingRow("GitHub 仓库", "github.com/XZY-01/DSUManager",
                 v -> openUrl("https://github.com/XZY-01/DSUManager")));
@@ -910,25 +910,25 @@ public class SettingsActivity extends Activity {
         if (AppPrefs.seedColor(this) != 0) current = 2;
         else current = (AppPrefs.monet(this) && ThemeUtil.isDynamicSupported(this)) ? 0 : 1;
         final String[] names = new String[COLOR_NAMES.length + 1];
-        System.arraycopy(COLOR_NAMES, 0, names, 0, COLOR_NAMES.length);
-        names[COLOR_NAMES.length] = "自定义颜色…";
+        names[0] = "自定义颜色…";
+        System.arraycopy(COLOR_NAMES, 0, names, 1, COLOR_NAMES.length);
         ThemeUtil.applyDialogTheme(this);
-        new AlertDialog.Builder(this)
+        new M3Dialog.Builder(this)
                 .setTitle("更改主题色")
                 .setSingleChoiceItems(names, -1, (d, which) -> {
                     if (which == 0) {
-                        AppPrefs.setMonet(this, true);
-                        AppPrefs.setSeedColor(this, 0);
-                    } else if (which == 1) {
-                        AppPrefs.setMonet(this, false);
-                        AppPrefs.setSeedColor(this, 0);
-                    } else if (which == COLOR_NAMES.length) {
                         d.dismiss();
                         showCustomColorDialog();
                         return;
+                    } else if (which == 1) {
+                        AppPrefs.setMonet(this, true);
+                        AppPrefs.setSeedColor(this, 0);
+                    } else if (which == 2) {
+                        AppPrefs.setMonet(this, false);
+                        AppPrefs.setSeedColor(this, 0);
                     } else {
                         AppPrefs.setMonet(this, false);
-                        AppPrefs.setSeedColor(this, COLOR_VALUES[which]);
+                        AppPrefs.setSeedColor(this, COLOR_VALUES[which - 1]);
                     }
                     d.dismiss();
                     recreate();
@@ -958,8 +958,8 @@ public class SettingsActivity extends Activity {
         String init = seed == 0 ? "#3F51B5" : String.format(Locale.US, "#%06X", seed & 0xFFFFFF);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(24), dp(20), dp(24), dp(8));
-        box.addView(text("自定义主题色", 18f, P.onSurface, true));
+        box.setPadding(dp(24), dp(24), dp(24), dp(8));
+        box.addView(text("自定义主题色", 24f, P.onSurface, true));
         TextView tip = text("输入十六进制颜色，例如 #4CAF50 或 #ABC", 12f, P.onSurfaceVariant, false);
         tip.setPadding(0, dp(6), 0, dp(10));
         box.addView(tip);
@@ -990,7 +990,7 @@ public class SettingsActivity extends Activity {
             }
         });
         ThemeUtil.applyDialogTheme(this);
-        AlertDialog dlg = new AlertDialog.Builder(this)
+        AlertDialog dlg = new M3Dialog.Builder(this)
                 .setView(box)
                 .setNegativeButton("取消", null)
                 .setPositiveButton("应用", null)
@@ -1075,7 +1075,7 @@ public class SettingsActivity extends Activity {
         if (tag == null || tag.isEmpty()) { toast("检查更新失败：无版本信息"); return; }
         ThemeUtil.applyDialogTheme(this);
         if (compareVer(tag, cur) <= 0) {
-            new AlertDialog.Builder(this)
+            new M3Dialog.Builder(this)
                     .setTitle("检查更新")
                     .setMessage("当前已是最新版本：" + cur + "\n（GitHub 最新：" + tag + "）")
                     .setPositiveButton("知道了", null)
@@ -1086,7 +1086,7 @@ public class SettingsActivity extends Activity {
         if (shown.isEmpty()) shown = "发现新版本 " + tag;
         final String link = (url == null || url.isEmpty())
                 ? "https://github.com/XZY-01/DSUManager/releases/latest" : url;
-        new AlertDialog.Builder(this)
+        new M3Dialog.Builder(this)
                 .setTitle("发现新版本 " + tag)
                 .setMessage(shown)
                 .setNegativeButton("关闭", null)
@@ -1118,7 +1118,7 @@ public class SettingsActivity extends Activity {
         };
         int cur = "mt".equals(AppPrefs.pickerSource(this)) ? 1 : 0;
         ThemeUtil.applyDialogTheme(this);
-        new AlertDialog.Builder(this)
+        new M3Dialog.Builder(this)
                 .setTitle("文件选择方式")
                 .setSingleChoiceItems(items, cur, (d, which) -> {
                     AppPrefs.setPickerSource(this, which == 1 ? "mt" : "saf");
@@ -1136,7 +1136,7 @@ public class SettingsActivity extends Activity {
         };
         int cur = "native".equals(AppPrefs.installDomain(this)) ? 1 : 0;
         ThemeUtil.applyDialogTheme(this);
-        new AlertDialog.Builder(this)
+        new M3Dialog.Builder(this)
                 .setTitle("安装")
                 .setSingleChoiceItems(items, cur, (d, which) -> {
                     AppPrefs.setInstallDomain(this, which == 1 ? "native" : "software");
@@ -1149,6 +1149,9 @@ public class SettingsActivity extends Activity {
 
     private void showChangelog() {
         String text = "DSU Manager 更新日志\n\n"
+                + "2.9.1（2026-12）\n"
+                + "· 设置页全部弹窗统一为 Material 3 风格\n"
+                + "\n"
                 + "2.9（2026-12）\n"
                 + "· 设置新增「文件选择方式」：系统文件选择器（SAF）或 MT 管理器（选 ROM 文件夹内任一 .img 即为整包 ROM）\n"
                 + "· 安装产生的缓存（复制 / 解压 / 转换的临时镜像）在安装结束后自动清理，无论成功或失败\n"
@@ -1262,7 +1265,7 @@ public class SettingsActivity extends Activity {
                 + "1.2（2026-11）\n· 安装稳定性修复、图标\n\n"
                 + "1.0（2026-11）\n· 初版多 DSU 槽管理";;
         ThemeUtil.applyDialogTheme(this);
-        new AlertDialog.Builder(this)
+        new M3Dialog.Builder(this)
                 .setTitle("更新日志")
                 .setMessage(text)
                 .setPositiveButton("知道了", null)
@@ -1281,4 +1284,3 @@ public class SettingsActivity extends Activity {
         ui.post(() -> Toast.makeText(this, s, Toast.LENGTH_LONG).show());
     }
 }
-

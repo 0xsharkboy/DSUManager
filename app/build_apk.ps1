@@ -1,11 +1,41 @@
 # Build DSU 缁狅紕鎮婇崳?APK with raw SDK build-tools (no Gradle)
 $ErrorActionPreference = "Continue"
-$sdk = if ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT } elseif ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { "$env:LOCALAPPDATA\Android\Sdk" }
+$sdk = "$env:LOCALAPPDATA\Android\Sdk"
 $bt = "$sdk\build-tools\36.0.0"
 $androidJar = "$sdk\platforms\android-37.0\android.jar"
-$proj = Split-Path -Parent $MyInvocation.MyCommand.Path
+$realProj = Split-Path -Parent $MyInvocation.MyCommand.Path
+$asciiPath = $realProj -match '^[\x00-\x7F]+$'
+$substDrive = $null
+$tmpOutDir = $null
+if ($asciiPath) {
+  $proj = $realProj
+} else {
+  # aapt2/zipalign 等原生工具不认中文路径：临时映射 ASCII 盘符构建
+  foreach ($d in @('R','S','T','U','V')) {
+    if (-not (Test-Path "${d}:\")) { $substDrive = $d; break }
+  }
+  if (-not $substDrive) { throw "没有可用盘符用于构建" }
+  & subst "${substDrive}:" "$realProj"
+  $proj = "${substDrive}:"
+  $tmpOutDir = Join-Path $env:TEMP ("DSU_out_" + [guid]::NewGuid().ToString('N'))
+  New-Item -ItemType Directory -Force $tmpOutDir | Out-Null
+}
 $build = "$proj\build"
-$outApk = (Join-Path (Split-Path -Parent $proj) "apk") + "\DSUManager-v2.9.apk"
+if ($asciiPath) {
+  $outApk = "$proj\..\releases\DSUManager-v2.9.1.apk"
+} else {
+  $outApk = Join-Path $tmpOutDir "DSUManager-v2.9.1.apk"
+}
+
+trap {
+  if ($substDrive) {
+    & subst "${substDrive}:" /d 2>$null | Out-Null
+  }
+  if ($tmpOutDir -and (Test-Path $tmpOutDir)) {
+    Remove-Item $tmpOutDir -Recurse -Force -ErrorAction SilentlyContinue
+  }
+  exit 1
+}
 
 New-Item -ItemType Directory -Force -Path "$build\gen", "$build\classes", "$build\dex" | Out-Null
 Remove-Item "$build\classes\*" -Recurse -Force -ErrorAction SilentlyContinue
@@ -17,7 +47,7 @@ Write-Host "== aapt2 compile =="
 if ($LASTEXITCODE -ne 0) { throw "aapt2 compile failed" }
 
 Write-Host "== aapt2 link =="
-& "$bt\aapt2.exe" link -o "$build\base.apk" -I "$androidJar" --manifest "$proj\AndroidManifest.xml" -R "$build\res.zip" --java "$build\gen" --min-sdk-version 30 --target-sdk-version 36 --version-code 50 --version-name 2.9 --auto-add-overlay
+& "$bt\aapt2.exe" link -o "$build\base.apk" -I "$androidJar" --manifest "$proj\AndroidManifest.xml" -R "$build\res.zip" --java "$build\gen" --min-sdk-version 30 --target-sdk-version 36 --version-code 51 --version-name 2.9.1 --auto-add-overlay
 if ($LASTEXITCODE -ne 0) { throw "aapt2 link failed" }
 
 Write-Host "== javac =="
@@ -70,6 +100,18 @@ if ($LASTEXITCODE -ne 0) { throw "apksigner failed" }
 & "$bt\apksigner.bat" verify --print-certs "$outApk" | Select-Object -First 4
 
 Write-Host ("APK: " + $outApk + "  size=" + (Get-Item $outApk).Length)
+Remove-Item "$outApk.idsig" -Force -ErrorAction SilentlyContinue
+if (-not $asciiPath) {
+  $destDir = Join-Path (Split-Path -Parent $realProj) "releases"
+  New-Item -ItemType Directory -Force $destDir | Out-Null
+  $dest = Join-Path $destDir "DSUManager-v2.9.1.apk"
+  Copy-Item $outApk $dest -Force
+  Write-Host ("Copied to: " + $dest)
+  & subst "${substDrive}:" /d | Out-Null
+  Remove-Item $tmpOutDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+
 
 
 
