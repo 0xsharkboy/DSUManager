@@ -1114,7 +1114,7 @@ public class SettingsActivity extends Activity {
     private void showChangelog() {
         String text = "DSU Manager 更新日志\n\n"
                 + "2.8（2026-12）\n"
-                + "· 选择镜像 / 文件夹使用安卓自带文件选择器（DocumentsUI），侧边栏可切换 MT 管理器等来源\n"
+                + "· 选择镜像 / 文件夹时优先使用安卓自带文件选择器（DocumentsUI），侧边栏可切换 MT 管理器等位置\n"
                 + "· 记住上次选择的文件 / 目录并申请持久化读取权限\n"
                 + "\n"
                 + "2.7（2026-12）\n"

@@ -52,6 +52,10 @@ public class MainActivity extends Activity {
     private static final int REQ_SAVE_LOG = 73;
     private static final int REQ_SHIZUKU = 81;
     private static final String LAST_URI_KEY = "last_uri_";
+    /** 安卓自带文件选择器（DocumentsUI）的包名，优先于厂商自带的文件管理选择器。 */
+    private static final String[] DOCUMENTS_UI_PKGS = {
+            "com.google.android.documentsui", "com.android.documentsui"
+    };
 
     private ThemeUtil.Palette P;
     private boolean dark;
@@ -700,29 +704,40 @@ public class MainActivity extends Activity {
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-        startActivityForResult(i, REQ_IMAGE);
+        startSystemPicker(i, REQ_IMAGE);
     }
 
     private void pickFolder() {
         ThemeUtil.applyDialogTheme(this);
-        StringBuilder msg = new StringBuilder();
-        msg.append("将打开安卓系统文件选择器（打开文档）。\n");
-        msg.append("在左侧侧边栏可切换到 MT 管理器等应用提供的存储位置，选择后授权即可。\n");
-        if (!rootMode) {
-            msg.append("当前未检测到 Root：访问 MT 管理器的 Android/data 等目录可能失败。");
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        i.putExtra("android.content.extra.SHOW_ADVANCED", true);
+        toast("可在左侧侧边栏切换到 MT 管理器等位置");
+        startSystemPicker(i, REQ_TREE);
+    }
+
+    /**
+     * 使用安卓自带的文件选择器（DocumentsUI）启动；侧边栏会列出 MT 管理器等应用提供的存储位置。
+     * 若系统没有 DocumentsUI，则退回系统默认解析结果。
+     */
+    private void startSystemPicker(Intent i, int req) {
+        try {
+            java.util.List<android.content.pm.ResolveInfo> list =
+                    getPackageManager().queryIntentActivities(i, 0);
+            for (android.content.pm.ResolveInfo ri : list) {
+                String pkg = ri.activityInfo.packageName;
+                for (String want : DOCUMENTS_UI_PKGS) {
+                    if (want.equals(pkg)) {
+                        i.setPackage(pkg);
+                        break;
+                    }
+                }
+                if (i.getPackage() != null) break;
+            }
+        } catch (Throwable ignored) {
         }
-        new AlertDialog.Builder(this)
-                .setTitle("选择整包 ROM 文件夹")
-                .setMessage(msg.toString())
-                .setNegativeButton("取消", null)
-                .setPositiveButton("打开", (d, w) -> {
-                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
-                            | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
-                    i.putExtra("android.content.extra.SHOW_ADVANCED", true);
-                    startActivityForResult(i, REQ_TREE);
-                })
-                .show();
+        startActivityForResult(i, req);
     }
 
     @Override
