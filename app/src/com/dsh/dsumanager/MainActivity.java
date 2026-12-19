@@ -51,6 +51,10 @@ public class MainActivity extends Activity {
     private static final int REQ_TREE = 72;
     private static final int REQ_SAVE_LOG = 73;
     private static final int REQ_SHIZUKU = 81;
+    private static final int REQ_IMAGE_MT = 74;
+    private static final int REQ_TREE_MT = 75;
+    /** MT 管理器（正式版 / 共存版）包名；它声明了 ACTION_OPEN_DOCUMENT，可直接当文件选择器用。 */
+    private static final String[] MT_PKGS = {"bin.mt.plus", "bin.mt.plus.canary"};
     private static final String LAST_URI_KEY = "last_uri_";
     /** 安卓自带文件选择器（DocumentsUI）的包名，优先于厂商自带的文件管理选择器。 */
     private static final String[] DOCUMENTS_UI_PKGS = {
@@ -700,6 +704,22 @@ public class MainActivity extends Activity {
 
     private void pickImageFile() {
         ThemeUtil.applyDialogTheme(this);
+        final String mt = mtPackage();
+        if (mt == null) {
+            pickImageFileSystem();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("选择文件来源")
+                .setItems(new String[]{"系统文件选择器（安卓自带）", "MT 管理器"}, (d, which) -> {
+                    if (which == 0) pickImageFileSystem();
+                    else pickViaMt(mt, REQ_IMAGE_MT);
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void pickImageFileSystem() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
@@ -709,12 +729,55 @@ public class MainActivity extends Activity {
 
     private void pickFolder() {
         ThemeUtil.applyDialogTheme(this);
+        final String mt = mtPackage();
+        if (mt == null) {
+            pickFolderSystem();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("选择文件夹来源")
+                .setItems(new String[]{"系统文件选择器（安卓自带）",
+                        "MT 管理器（进入 ROM 文件夹后点选任一 .img）"}, (d, which) -> {
+                    if (which == 0) pickFolderSystem();
+                    else pickViaMt(mt, REQ_TREE_MT);
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void pickFolderSystem() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
                 | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
         i.putExtra("android.content.extra.SHOW_ADVANCED", true);
-        toast("可在左侧侧边栏切换到 MT 管理器等位置");
         startSystemPicker(i, REQ_TREE);
+    }
+
+    /** 已安装的 MT 管理器包名（正式版 / 共存版），未安装返回 null。 */
+    private String mtPackage() {
+        PackageManager pm = getPackageManager();
+        for (String pkg : MT_PKGS) {
+            try {
+                pm.getPackageInfo(pkg, 0);
+                return pkg;
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
+    }
+
+    /** 用 MT 管理器自己的文件选择界面（它声明了 ACTION_OPEN_DOCUMENT）。 */
+    private void pickViaMt(String pkg, int req) {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        i.setPackage(pkg);
+        try {
+            startActivityForResult(i, req);
+        } catch (Throwable t) {
+            toast("无法打开 MT 管理器：" + t.getMessage());
+        }
     }
 
     /**
@@ -759,10 +822,12 @@ public class MainActivity extends Activity {
             return;
         }
         if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
-        if (requestCode == REQ_IMAGE) {
+        if (requestCode == REQ_IMAGE || requestCode == REQ_IMAGE_MT) {
             Uri uri = data.getData();
-            takePersist(uri);
-            rememberUri(REQ_IMAGE, uri);
+            if (requestCode == REQ_IMAGE) {
+                takePersist(uri);
+                rememberUri(REQ_IMAGE, uri);
+            }
             String name = queryName(uri);
             long size = querySize(uri);
             analyzePackage(uri, name, size);
@@ -771,7 +836,33 @@ public class MainActivity extends Activity {
             takePersist(tree);
             rememberUri(REQ_TREE, tree);
             scanFolder(tree);
+        } else if (requestCode == REQ_TREE_MT) {
+            // MT 管理器只能选文件：取所选文件所在目录作为整包 ROM 文件夹
+            String path = pathOf(data.getData());
+            String dir = null;
+            if (path != null) {
+                File f = new File(path);
+                dir = f.isDirectory() ? path : f.getParent();
+            }
+            if (dir == null) {
+                toast("未能从 MT 管理器返回的路径定位文件夹，请改用系统文件选择器");
+            } else {
+                scanFolderPath(dir);
+            }
         }
+    }
+
+    /** 从 MT 管理器等返回的 URI 中取出文件系统路径；取不到返回 null。 */
+    private String pathOf(Uri uri) {
+        if (uri == null) return null;
+        String p = uri.getPath();
+        if (p == null || p.isEmpty()) return null;
+        if ("file".equals(uri.getScheme())) return p;
+        if (p.startsWith("/storage/") || p.startsWith("/mnt/") || p.startsWith("/sdcard/")
+                || p.startsWith("/data/")) {
+            return p;
+        }
+        return null;
     }
 
     /** 申请持久化 URI 权限（下次可直接访问同一来源）。 */
@@ -884,28 +975,82 @@ public class MainActivity extends Activity {
                         new ArrayList<>(), null));
                 return;
             }
-            parts.sort((a, b) -> indexOfPart(a.name) - indexOfPart(b.name));
-            boolean hasSystem = false;
-            for (PartInput pi : parts) if ("system".equals(pi.name)) hasSystem = true;
-            if (!hasSystem) {
-                ui.post(() -> toast("文件夹缺少 system.img"));
+            finishFolderScan(parts);
+        });
+    }
+
+    /** 用 root 按路径扫描已拆分的 ROM 文件夹（MT 管理器选文件夹时用）。 */
+    private void scanFolderPath(String dir) {
+        io.execute(() -> {
+            final ArrayList<PartInput> parts = new ArrayList<>();
+            try {
+                String safe = dir.replace("'", "'\\''");
+                RootShell.Result r = RootShell.runRoot("cd '" + safe + "' 2>/dev/null && for f in *.img; do "
+                        + "[ -f \"$f\" ] && echo \"$f|$(stat -c %s \"$f\")\"; done", 60);
+                if (r != null && r.out != null) {
+                    for (String line : r.out.split("\n")) {
+                        line = line.trim();
+                        int bar = line.lastIndexOf('|');
+                        if (bar <= 0) continue;
+                        String n = line.substring(0, bar);
+                        long sz = 0;
+                        try {
+                            sz = Long.parseLong(line.substring(bar + 1).trim());
+                        } catch (Throwable ignored) {
+                        }
+                        String part = nameToPartition(n);
+                        if (part == null) continue;
+                        PartInput pi = new PartInput();
+                        pi.name = part;
+                        pi.display = n;
+                        pi.size = sz;
+                        pi.uri = Uri.fromFile(new File(dir, n));
+                        parts.add(pi);
+                    }
+                }
+            } catch (Throwable t) {
+                ui.post(() -> showFailureDialog("读取文件夹失败", String.valueOf(t.getMessage()),
+                        new ArrayList<>(), null));
                 return;
             }
-            ui.post(() -> {
-                pendingFolder.clear();
-                pendingFolder.addAll(parts);
-                pendingPlan = null;
-                long total = 0;
-                StringBuilder sb = new StringBuilder();
-                for (PartInput pi : parts) {
-                    total += pi.size;
-                    sb.append("  · ").append(pi.name).append("：")
-                            .append(DsuManager.fmtBytes(pi.size)).append('\n');
-                }
-                showPlanDialog("整包 ROM（" + parts.size() + " 个分区）",
-                        sb + "合计："+ DsuManager.fmtBytes(total), total);
-            });
+            finishFolderScan(parts);
         });
+    }
+
+    private void finishFolderScan(final ArrayList<PartInput> parts) {
+        parts.sort((a, b) -> indexOfPart(a.name) - indexOfPart(b.name));
+        boolean hasSystem = false;
+        for (PartInput pi : parts) if ("system".equals(pi.name)) hasSystem = true;
+        if (!hasSystem) {
+            ui.post(() -> toast("文件夹缺少 system.img"));
+            return;
+        }
+        ui.post(() -> {
+            pendingFolder.clear();
+            pendingFolder.addAll(parts);
+            pendingPlan = null;
+            long total = 0;
+            StringBuilder sb = new StringBuilder();
+            for (PartInput pi : parts) {
+                total += pi.size;
+                sb.append("  · ").append(pi.name).append("：")
+                        .append(DsuManager.fmtBytes(pi.size)).append('\n');
+            }
+            showPlanDialog("整包 ROM（" + parts.size() + " 个分区）",
+                    sb + "合计："+ DsuManager.fmtBytes(total), total);
+        });
+    }
+
+    /** 读取整包 ROM 的分区流：SAF 的 content:// 走 ContentResolver，MT 管理器选的路径用 root 读取。 */
+    private InputStream openPartStream(PartInput pi) throws Exception {
+        if ("file".equals(pi.uri.getScheme())) {
+            String su = RootShell.findSu();
+            if (su == null) throw new RuntimeException("没有 root 权限，无法读取 " + pi.display);
+            String path = pi.uri.getPath().replace("'", "'\\''");
+            return new ProcessBuilder(su, "-c", "cat '" + path + "'")
+                    .redirectError(ProcessBuilder.Redirect.DISCARD).start().getInputStream();
+        }
+        return getContentResolver().openInputStream(pi.uri);
     }
 
     private String nameToPartition(String fileName) {
@@ -1219,11 +1364,18 @@ public class MainActivity extends Activity {
                         log.add("安装分区 " + pi.name + "（" + DsuManager.fmtBytes(pi.size) + "）");
                         ui.post(() -> status.setText("安装 " + pi.name
                                 + "（" + (doneParts[0] + 1) + "/" + parts + "）"));
-                        InputStream in = getContentResolver().openInputStream(pi.uri);
+                        InputStream in = openPartStream(pi);
                         if (in == null) throw new RuntimeException("无法读取 " + pi.display);
-                        installOne(slot, pi.name, in, pi.size, userdataBytes,
-                                "system".equals(pi.name) && doneParts[0] == 0,
-                                log, status, bar, fLogView, doneBytes, totalBytes, null);
+                        try {
+                            installOne(slot, pi.name, in, pi.size, userdataBytes,
+                                    "system".equals(pi.name) && doneParts[0] == 0,
+                                    log, status, bar, fLogView, doneBytes, totalBytes, null);
+                        } finally {
+                            try {
+                                in.close();
+                            } catch (Throwable ignored) {
+                            }
+                        }
                         doneParts[0]++;
                     }
                 }
