@@ -512,6 +512,7 @@ public class SettingsActivity extends Activity {
         c.addView(settingRow("安装域",
                 "native".equals(AppPrefs.installDomain(this)) ? "原生安装（免 Root）" : "软件安装（需 Root）",
                 v -> showDomainDialog()));
+        c.addView(settingRow("文件选择方式", pickerSourceSummary(), v -> showPickerSourceDialog()));
         TextView hint = text(EnvDetector.hasShizuku(this)
                 ? "已集成 Shizuku SDK：安装域选择「原生安装」即使用无 Root 模式，通过 Shizuku 授权只读查看槽位并免 Root 安装单个 system.img；启停/删除仍需 Root。"
                 : "安装 Shizuku 并授权后，安装域选择「原生安装」即使用无 Root 模式，可只读查看槽位并免 Root 安装单个 system.img；启停/删除仍需 Root。",
@@ -1093,6 +1094,41 @@ public class SettingsActivity extends Activity {
                 .show();
     }
 
+    private String pickerSourceSummary() {
+        if (!"mt".equals(AppPrefs.pickerSource(this))) return "系统文件选择器（SAF）";
+        return mtInstalled() ? "MT 管理器" : "MT 管理器（未安装）";
+    }
+
+    private boolean mtInstalled() {
+        android.content.pm.PackageManager pm = getPackageManager();
+        for (String pkg : new String[]{"bin.mt.plus", "bin.mt.plus.canary"}) {
+            try {
+                pm.getPackageInfo(pkg, 0);
+                return true;
+            } catch (Throwable ignored) {
+            }
+        }
+        return false;
+    }
+
+    private void showPickerSourceDialog() {
+        String[] items = {
+                "系统文件选择器（SAF，安卓自带）",
+                "MT 管理器" + (mtInstalled() ? "" : "（未安装，将回退到系统文件选择器）")
+        };
+        int cur = "mt".equals(AppPrefs.pickerSource(this)) ? 1 : 0;
+        ThemeUtil.applyDialogTheme(this);
+        new AlertDialog.Builder(this)
+                .setTitle("文件选择方式")
+                .setSingleChoiceItems(items, cur, (d, which) -> {
+                    AppPrefs.setPickerSource(this, which == 1 ? "mt" : "saf");
+                    d.dismiss();
+                    recreate();
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
     private void showDomainDialog() {
         String[] items = {
                 "软件安装（super / 整包多分区，需要 Root）",
@@ -1114,6 +1150,7 @@ public class SettingsActivity extends Activity {
     private void showChangelog() {
         String text = "DSU Manager 更新日志\n\n"
                 + "2.9（2026-12）\n"
+                + "· 设置新增「文件选择方式」：系统文件选择器（SAF）或 MT 管理器（选 ROM 文件夹内任一 .img 即为整包 ROM）\n"
                 + "· 安装产生的缓存（复制 / 解压 / 转换的临时镜像）在安装结束后自动清理，无论成功或失败\n"
                 + "· 取消安装、放弃重试时同样清理\n"
                 + "\n"

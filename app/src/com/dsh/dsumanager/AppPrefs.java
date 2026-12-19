@@ -30,6 +30,15 @@ public final class AppPrefs {
         p(c).edit().putString("install_domain", v).apply();
     }
 
+    // 文件选择方式：saf（系统文件选择器）/ mt（MT 管理器）
+    public static String pickerSource(Context c) {
+        return p(c).getString("picker_source", "saf");
+    }
+
+    public static void setPickerSource(Context c, String v) {
+        p(c).edit().putString("picker_source", v).apply();
+    }
+
     // 主系统名称：disabled / device
     public static String mainNameMode(Context c) {
         return p(c).getString("main_name_mode", "disabled");

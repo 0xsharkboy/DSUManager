@@ -704,20 +704,13 @@ public class MainActivity extends Activity {
     }
 
     private void pickImageFile() {
-        ThemeUtil.applyDialogTheme(this);
         final String mt = mtPackage();
-        if (mt == null) {
-            pickImageFileSystem();
+        if ("mt".equals(AppPrefs.pickerSource(this)) && mt != null) {
+            pickViaMt(mt, REQ_IMAGE_MT);
             return;
         }
-        new AlertDialog.Builder(this)
-                .setTitle("选择文件来源")
-                .setItems(new String[]{"系统文件选择器（安卓自带）", "MT 管理器"}, (d, which) -> {
-                    if (which == 0) pickImageFileSystem();
-                    else pickViaMt(mt, REQ_IMAGE_MT);
-                })
-                .setNegativeButton("取消", null)
-                .show();
+        if ("mt".equals(AppPrefs.pickerSource(this))) toast("未安装 MT 管理器，已使用系统文件选择器");
+        pickImageFileSystem();
     }
 
     private void pickImageFileSystem() {
@@ -729,21 +722,13 @@ public class MainActivity extends Activity {
     }
 
     private void pickFolder() {
-        ThemeUtil.applyDialogTheme(this);
         final String mt = mtPackage();
-        if (mt == null) {
-            pickFolderSystem();
+        if ("mt".equals(AppPrefs.pickerSource(this)) && mt != null) {
+            pickViaMt(mt, REQ_TREE_MT);
             return;
         }
-        new AlertDialog.Builder(this)
-                .setTitle("选择文件夹来源")
-                .setItems(new String[]{"系统文件选择器（安卓自带）",
-                        "MT 管理器（进入 ROM 文件夹后点选任一 .img）"}, (d, which) -> {
-                    if (which == 0) pickFolderSystem();
-                    else pickViaMt(mt, REQ_TREE_MT);
-                })
-                .setNegativeButton("取消", null)
-                .show();
+        if ("mt".equals(AppPrefs.pickerSource(this))) toast("未安装 MT 管理器，已使用系统文件选择器");
+        pickFolderSystem();
     }
 
     private void pickFolderSystem() {
@@ -767,13 +752,16 @@ public class MainActivity extends Activity {
         return null;
     }
 
-    /** 用 MT 管理器自己的文件选择界面（它声明了 ACTION_OPEN_DOCUMENT）。 */
+    /** 用 MT 管理器自己的文件选择界面（它声明了 ACTION_OPEN_DOCUMENT / GET_CONTENT）。 */
     private void pickViaMt(String pkg, int req) {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         i.setPackage(pkg);
+        if (getPackageManager().queryIntentActivities(i, 0).isEmpty()) {
+            i.setAction(Intent.ACTION_GET_CONTENT);
+        }
         try {
             startActivityForResult(i, req);
         } catch (Throwable t) {
@@ -853,6 +841,22 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** 打开所选文件的输入流：优先 ContentResolver（SAF / MT 管理器的 FileProvider），失败时若能拿到真实路径则用 root 读取。 */
+    private InputStream openUriStream(Uri uri) throws Exception {
+        try {
+            InputStream in = getContentResolver().openInputStream(uri);
+            if (in != null) return in;
+        } catch (Throwable ignored) {
+        }
+        String path = pathOf(uri);
+        String su = RootShell.findSu();
+        if (path != null && su != null) {
+            return new ProcessBuilder(su, "-c", "cat '" + path.replace("'", "'\\''") + "'")
+                    .redirectError(ProcessBuilder.Redirect.DISCARD).start().getInputStream();
+        }
+        throw new RuntimeException("无法读取所选文件");
+    }
+
     /** 从 MT 管理器等返回的 URI 中取出文件系统路径；取不到返回 null。 */
     private String pathOf(Uri uri) {
         if (uri == null) return null;
@@ -913,7 +917,7 @@ public class MainActivity extends Activity {
         dlg.show();
         io.execute(() -> {
             ImageFormatDetector.Plan plan;
-            try (InputStream in = getContentResolver().openInputStream(uri)) {
+            try (InputStream in = openUriStream(uri)) {
                 if (in == null) throw new RuntimeException("无法读取文件");
                 plan = ImageFormatDetector.prepare(in, size, imageCache, s -> {
                     logs.add(s);
