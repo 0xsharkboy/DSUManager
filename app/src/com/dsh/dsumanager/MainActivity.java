@@ -51,6 +51,7 @@ public class MainActivity extends Activity {
     private static final int REQ_TREE = 72;
     private static final int REQ_SAVE_LOG = 73;
     private static final int REQ_SHIZUKU = 81;
+    private static final String LAST_URI_KEY = "last_uri_";
 
     private ThemeUtil.Palette P;
     private boolean dark;
@@ -444,7 +445,7 @@ public class MainActivity extends Activity {
             }
         }
 
-        TextView footer = text("DSU Manager v2.7　·　开发者：XZY / 大肥鱼", 11f, P.onSurfaceVariant, false);
+        TextView footer = text("DSU Manager v2.8　·　开发者：XZY / 大肥鱼", 11f, P.onSurfaceVariant, false);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, dp(14), 0, dp(8));
         bodyBox.addView(footer);
@@ -698,15 +699,30 @@ public class MainActivity extends Activity {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
-        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         startActivityForResult(i, REQ_IMAGE);
     }
 
     private void pickFolder() {
         ThemeUtil.applyDialogTheme(this);
-        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-        startActivityForResult(i, REQ_TREE);
+        StringBuilder msg = new StringBuilder();
+        msg.append("将打开安卓系统文件选择器（打开文档）。\n");
+        msg.append("在左侧侧边栏可切换到 MT 管理器等应用提供的存储位置，选择后授权即可。\n");
+        if (!rootMode) {
+            msg.append("当前未检测到 Root：访问 MT 管理器的 Android/data 等目录可能失败。");
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("选择整包 ROM 文件夹")
+                .setMessage(msg.toString())
+                .setNegativeButton("取消", null)
+                .setPositiveButton("打开", (d, w) -> {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                            | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+                    i.putExtra("android.content.extra.SHOW_ADVANCED", true);
+                    startActivityForResult(i, REQ_TREE);
+                })
+                .show();
     }
 
     @Override
@@ -730,11 +746,34 @@ public class MainActivity extends Activity {
         if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
         if (requestCode == REQ_IMAGE) {
             Uri uri = data.getData();
+            takePersist(uri);
+            rememberUri(REQ_IMAGE, uri);
             String name = queryName(uri);
             long size = querySize(uri);
             analyzePackage(uri, name, size);
         } else if (requestCode == REQ_TREE) {
-            scanFolder(data.getData());
+            Uri tree = data.getData();
+            takePersist(tree);
+            rememberUri(REQ_TREE, tree);
+            scanFolder(tree);
+        }
+    }
+
+    /** 申请持久化 URI 权限（下次可直接访问同一来源）。 */
+    private void takePersist(Uri uri) {
+        try {
+            getContentResolver().takePersistableUriPermission(uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void rememberUri(int requestCode, Uri uri) {
+        if (uri == null) return;
+        String key = LAST_URI_KEY + (requestCode == REQ_IMAGE ? "image" : "tree");
+        try {
+            AppPrefs.p(this).edit().putString(key, uri.toString()).apply();
+        } catch (Throwable ignored) {
         }
     }
 
@@ -1048,7 +1087,7 @@ public class MainActivity extends Activity {
         }
         boolean detail = AppPrefs.showInstallDetails(this);
         final InstallLogger log = new InstallLogger(this, slot);
-        log.add("=== DSU Manager 2.7 安装开始 ===");
+        log.add("=== DSU Manager 2.8 安装开始 ===");
         log.add("slot=" + slot + " userdata=" + DsuManager.fmtBytes(userdataBytes)
                 + " domain=" + AppPrefs.installDomain(this));
 

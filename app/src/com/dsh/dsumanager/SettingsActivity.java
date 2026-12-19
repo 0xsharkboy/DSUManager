@@ -770,8 +770,8 @@ public class SettingsActivity extends Activity {
     private LinearLayout aboutCard() {
         LinearLayout c = card(P.surfaceContainer);
         c.addView(text("关于", 16f, P.onSurface, true));
-        c.addView(text("DSU Manager v2.7", 12f, P.onSurfaceVariant, false));
-        c.addView(settingRow("更新日志", "1.0 → 2.7", v -> showChangelog()));
+        c.addView(text("DSU Manager v2.8", 12f, P.onSurfaceVariant, false));
+        c.addView(settingRow("更新日志", "1.0 → 2.8", v -> showChangelog()));
         c.addView(settingRow("检查更新", "当前 v" + currentVersionName(), v -> checkUpdate()));
         c.addView(settingRow("GitHub 仓库", "github.com/XZY-01/DSUManager",
                 v -> openUrl("https://github.com/XZY-01/DSUManager")));
@@ -1113,6 +1113,10 @@ public class SettingsActivity extends Activity {
 
     private void showChangelog() {
         String text = "DSU Manager 更新日志\n\n"
+                + "2.8（2026-12）\n"
+                + "· 选择镜像 / 文件夹使用安卓自带文件选择器（DocumentsUI），侧边栏可切换 MT 管理器等来源\n"
+                + "· 记住上次选择的文件 / 目录并申请持久化读取权限\n"
+                + "\n"
                 + "2.7（2026-12）\n"
                 + "· 新增软件更新：从 GitHub Releases 检测最新版本\n"
                 + "· 新增主题色自定义取色：主题色里选「自定义颜色」输入十六进制颜色\n"
