@@ -770,8 +770,8 @@ public class SettingsActivity extends Activity {
     private LinearLayout aboutCard() {
         LinearLayout c = card(P.surfaceContainer);
         c.addView(text("关于", 16f, P.onSurface, true));
-        c.addView(text("DSU Manager v2.8", 12f, P.onSurfaceVariant, false));
-        c.addView(settingRow("更新日志", "1.0 → 2.8", v -> showChangelog()));
+        c.addView(text("DSU Manager v2.9", 12f, P.onSurfaceVariant, false));
+        c.addView(settingRow("更新日志", "1.0 → 2.9", v -> showChangelog()));
         c.addView(settingRow("检查更新", "当前 v" + currentVersionName(), v -> checkUpdate()));
         c.addView(settingRow("GitHub 仓库", "github.com/XZY-01/DSUManager",
                 v -> openUrl("https://github.com/XZY-01/DSUManager")));
@@ -1113,6 +1113,10 @@ public class SettingsActivity extends Activity {
 
     private void showChangelog() {
         String text = "DSU Manager 更新日志\n\n"
+                + "2.9（2026-12）\n"
+                + "· 安装产生的缓存（复制 / 解压 / 转换的临时镜像）在安装结束后自动清理，无论成功或失败\n"
+                + "· 取消安装、放弃重试时同样清理\n"
+                + "\n"
                 + "2.8（2026-12）\n"
                 + "· 选择镜像 / 文件夹时优先使用安卓自带文件选择器（DocumentsUI）\n"
                 + "· 新增「MT 管理器」来源：可进入 MT 管理器选择镜像，或选 ROM 文件夹内任一 .img 作为整包 ROM\n"

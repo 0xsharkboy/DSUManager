@@ -116,8 +116,9 @@ public final class DsuSideloadInstaller {
                     || r.out.contains("act=android.os.image.action.START_INSTALL")
                     || r.out.contains("Warning: Activity not started");
             if (!started) {
+                deleteQuietly(app, uri, path);
                 return new Result(false, "调起系统 DSU 安装器失败：" + r.out.trim(),
-                        path, r.code, r.out, uri);
+                        path, r.code, r.out, null);
             }
             scheduleAutoDelete(app, uri, path, baseline);
             return new Result(true, path, path, r.code, r.out, uri);

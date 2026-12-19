@@ -105,6 +105,7 @@ public class MainActivity extends Activity {
         P = ThemeUtil.palette(this);
         dark = ThemeUtil.isDark(this);
         imageCache = new File(getCacheDir(), "images");
+        clearInstallCache();
         buildUi();
         loadSlotOrder();
         permissionListener = (requestCode, grantResult) -> {
@@ -453,7 +454,7 @@ public class MainActivity extends Activity {
             }
         }
 
-        TextView footer = text("DSU Manager v2.8　·　开发者：XZY / 大肥鱼", 11f, P.onSurfaceVariant, false);
+        TextView footer = text("DSU Manager v2.9　·　开发者：XZY / 大肥鱼", 11f, P.onSurfaceVariant, false);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, dp(14), 0, dp(8));
         bodyBox.addView(footer);
@@ -907,6 +908,7 @@ public class MainActivity extends Activity {
 
     private void analyzePackage(Uri uri, String name, long size) {
         final ArrayList<String> logs = new ArrayList<>();
+        clearInstallCache();
         AlertDialog dlg = progressDialog("正在分析安装包", false);
         dlg.show();
         io.execute(() -> {
@@ -926,6 +928,7 @@ public class MainActivity extends Activity {
             ui.post(() -> {
                 dlg.dismiss();
                 if (fp.error != null && !fp.error.isEmpty()) {
+                    clearInstallCache();
                     showFailureDialog("解析安装包失败", fp.error, logs, null);
                     return;
                 }
@@ -933,6 +936,7 @@ public class MainActivity extends Activity {
                         || fp.kind == ImageFormatDetector.KIND_SUPER
                         || (fp.kind == ImageFormatDetector.KIND_MULTI && !fp.partFiles.isEmpty());
                 if (!planOk) {
+                    clearInstallCache();
                     showFailureDialog("没有可安装的镜像",
                             "请选择 system.img / super.img / 含分区镜像的 zip/tar", logs, null);
                     return;
@@ -1131,7 +1135,8 @@ public class MainActivity extends Activity {
 
         AlertDialog dlg = new AlertDialog.Builder(this)
                 .setView(box)
-                .setNegativeButton("取消", null)
+                .setNegativeButton("取消", (d, w) -> discardPendingPlan())
+                .setOnCancelListener(d -> discardPendingPlan())
                 .setPositiveButton("开始安装", null)
                 .create();
         dlg.setOnShowListener(d -> dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
@@ -1232,22 +1237,25 @@ public class MainActivity extends Activity {
 
     private void startInstall(String slot, long userdataBytes) {
         if (state.running) {
+            clearInstallCache();
             toast("当前正在运行 DSU，请回主系统后再安装");
             return;
         }
         final boolean nativeModeDomain = nativeDomain() || forceNativeOnce;
         forceNativeOnce = false;
         if (!rootMode && !nativeModeDomain) {
+            clearInstallCache();
             toast("需要 Root；无 Root 请把安装域切到「原生安装」并授权 Shizuku");
             return;
         }
         if (!rootMode && !ShizukuHelper.hasPermission()) {
+            clearInstallCache();
             toast("无 Root 安装需要 Shizuku 授权");
             return;
         }
         boolean detail = AppPrefs.showInstallDetails(this);
         final InstallLogger log = new InstallLogger(this, slot);
-        log.add("=== DSU Manager 2.8 安装开始 ===");
+        log.add("=== DSU Manager 2.9 安装开始 ===");
         log.add("slot=" + slot + " userdata=" + DsuManager.fmtBytes(userdataBytes)
                 + " domain=" + AppPrefs.installDomain(this));
 
@@ -1315,7 +1323,6 @@ public class MainActivity extends Activity {
                     }
                     if (!nr.ok) throw new RuntimeException(nr.message);
                     clearInstallCache();
-                    log.add("已清理安装缓存");
                     log.add("=== INSTALL_OK ===");
                     ui.post(() -> {
                         dlg.dismiss();
@@ -1380,7 +1387,6 @@ public class MainActivity extends Activity {
                     }
                 }
                 clearInstallCache();
-                log.add("已清理安装缓存");
                 log.add("=== INSTALL_OK ===");
                 ui.post(() -> {
                     dlg.dismiss();
@@ -1398,6 +1404,9 @@ public class MainActivity extends Activity {
                             + "if [ \"$(cat /metadata/gsi/dsu/active 2>/dev/null)\" = \"" + slot + "\" ]; then "
                             + "  : > /metadata/gsi/dsu/active; rm -f /metadata/gsi/dsu/one_shot_boot; fi", 60);
                     log.add("已清理失败的槽位，可选原生安装重试");
+                } else {
+                    // 不再重试：无论成败都清掉本次安装缓存
+                    clearInstallCache();
                 }
                 ui.post(() -> {
                     dlg.dismiss();
@@ -1412,7 +1421,14 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** 安装成功后清理本次安装产生的缓存（cache/images 下的 raw、解压、sparse 转换等临时文件）。 */
+    /** 放弃待安装的安装包（取消安装 / 关闭失败重试弹窗）：清掉缓存，不留临时文件。 */
+    private void discardPendingPlan() {
+        pendingPlan = null;
+        pendingFolder.clear();
+        clearInstallCache();
+    }
+
+    /** 安装结束（无论成败）后清理本次安装产生的缓存（cache/images 下的 raw、解压、sparse 转换等临时文件）。 */
     private void clearInstallCache() {
         final int[] deleted = {0};
         try {
@@ -1456,15 +1472,18 @@ public class MainActivity extends Activity {
         if (nativeMode) {
             log.add("原生安装（文件重定向）");
             File tmp = new File(imageCache, "native_" + System.currentTimeMillis() + ".img");
-            try (java.io.FileOutputStream fos = new java.io.FileOutputStream(tmp)) {
-                byte[] buf = new byte[1024 * 1024];
-                int n;
-                while ((n = in.read(buf)) > 0) {
-                    fos.write(buf, 0, n);
+            try {
+                try (java.io.FileOutputStream fos = new java.io.FileOutputStream(tmp)) {
+                    byte[] buf = new byte[1024 * 1024];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        fos.write(buf, 0, n);
+                    }
                 }
+                r = DsuManager.install(slot, tmp.getAbsolutePath(), size, userdataBytes);
+            } finally {
+                tmp.delete();
             }
-            r = DsuManager.install(slot, tmp.getAbsolutePath(), size, userdataBytes);
-            tmp.delete();
         } else {
             r = DsuManager.installPartitionStream(slot, partition, in, size, userdataBytes, guard,
                     (written, total) -> {
@@ -1556,8 +1575,12 @@ public class MainActivity extends Activity {
                     forceNativeOnce = true;
                     startInstall(slot, userdataBytes);
                 })
-                .setNeutralButton("保存日志", (d, w) -> saveLogViaSaf(log.text(), log.fileName()))
-                .setNegativeButton("关闭", null)
+                .setNeutralButton("保存日志", (d, w) -> {
+                    clearInstallCache();
+                    saveLogViaSaf(log.text(), log.fileName());
+                })
+                .setNegativeButton("关闭", (d, w) -> clearInstallCache())
+                .setOnCancelListener(d -> clearInstallCache())
                 .create();
         dlg.show();
         if (dlg.getWindow() != null) {
