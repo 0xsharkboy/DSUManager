@@ -17,10 +17,10 @@ import java.util.zip.Deflater;
 import java.util.zip.GZIPOutputStream;
 
 /**
- * 原生安装：DSU Sideloader 方式。
- * 把单 system 镜像压缩为 .img.gz 放入下载目录，然后通过 shell（Shizuku 免 Root 或 root）
- * 调起系统 com.android.dynsystem 的 VerificationActivity 完成安装。
- * 安装完成后自动删除压缩包。
+ * Native Install: DSU Sideloader method.
+ * Compresses a single system image into .img.gz in the Downloads directory, then launches
+ * com.android.dynsystem's VerificationActivity via shell (rootless Shizuku or root).
+ * Automatically deletes the compressed archive once installation completes.
  */
 public final class DsuSideloadInstaller {
 
@@ -55,7 +55,7 @@ public final class DsuSideloadInstaller {
     public static Result install(Context ctx, File rawImage, long rawSize,
                                  long userdataBytes, Progress cb) {
         if (rawImage == null || !rawImage.exists() || rawImage.length() <= 0) {
-            return new Result(false, "镜像文件不存在", null, -1, "", null);
+            return new Result(false, "Image file does not exist", null, -1, "", null);
         }
         final Context app = ctx.getApplicationContext();
         String displayName = "DSUManager-" + System.currentTimeMillis() + ".img.gz";
@@ -68,13 +68,13 @@ public final class DsuSideloadInstaller {
             v.put(MediaStore.MediaColumns.RELATIVE_PATH,
                     Environment.DIRECTORY_DOWNLOADS + "/DSUManager");
             uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-            if (uri == null) return new Result(false, "无法在下载目录创建文件", null, -1, "", null);
+            if (uri == null) return new Result(false, "Failed to create file in Downloads directory", null, -1, "", null);
 
             long total = rawImage.length();
             long done = 0, lastPct = -1;
             try (InputStream in = new FileInputStream(rawImage);
                  OutputStream os = cr.openOutputStream(uri)) {
-                if (os == null) throw new RuntimeException("无法写入下载文件");
+                if (os == null) throw new RuntimeException("Unable to write to download file");
                 GZIPOutputStream gz = new GZIPOutputStream(os, 1 << 16) {
                     {
                         def.setLevel(Deflater.BEST_SPEED);
@@ -88,7 +88,7 @@ public final class DsuSideloadInstaller {
                     int pct = (int) Math.min(1000, done * 1000 / Math.max(1, total));
                     if (pct != lastPct) {
                         lastPct = pct;
-                        if (cb != null) cb.onProgress(pct, "正在压缩镜像（DSU 需要 gz 格式）："
+                        if (cb != null) cb.onProgress(pct, "Compressing image (DSU requires gz format): "
                                 + DsuManager.fmtBytes(done) + " / " + DsuManager.fmtBytes(total));
                     }
                 }
@@ -105,11 +105,11 @@ public final class DsuSideloadInstaller {
                     + "--el KEY_USERDATA_SIZE " + userdataBytes + " "
                     + "--el KEY_SYSTEM_SIZE " + rawSize;
 
-            // 记录安装前状态，用于判断本次安装是否真正开始/完成
+            // Record pre-install state to determine whether this installation actually started/completed
             RootShell.Result base = shell("gsi_tool status 2>&1", 20);
             final String baseline = base != null && base.out != null ? base.out : "";
 
-            if (cb != null) cb.onProgress(1000, "正在调起系统 DSU 安装器…");
+            if (cb != null) cb.onProgress(1000, "Launching system DSU installer…");
             RootShell.Result r = shell(cmd, 60);
             boolean started = r.code == 0 || r.out.contains("Starting:")
                     || r.out.contains("cmp=com.android.dynsystem")
@@ -117,7 +117,7 @@ public final class DsuSideloadInstaller {
                     || r.out.contains("Warning: Activity not started");
             if (!started) {
                 deleteQuietly(app, uri, path);
-                return new Result(false, "调起系统 DSU 安装器失败：" + r.out.trim(),
+                return new Result(false, "Failed to launch system DSU installer: " + r.out.trim(),
                         path, r.code, r.out, null);
             }
             scheduleAutoDelete(app, uri, path, baseline);
@@ -127,12 +127,12 @@ public final class DsuSideloadInstaller {
                 if (uri != null) cr.delete(uri, null, null);
             } catch (Throwable ignored) {
             }
-            return new Result(false, "原生安装失败：" + t.getMessage(), null, -3,
+            return new Result(false, "Native install failed: " + t.getMessage(), null, -3,
                     String.valueOf(t), null);
         }
     }
 
-    /** 安装完成后删除临时 .img.gz（先轮询 gsi_tool 状态，确认本次安装已完成再删）。 */
+    /** Delete temporary .img.gz after installation completes (polls gsi_tool status to confirm completion first). */
     private static void scheduleAutoDelete(Context ctx, Uri uri, String path, String baseline) {
         POLL.execute(() -> {
             try {

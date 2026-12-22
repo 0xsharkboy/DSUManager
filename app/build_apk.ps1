@@ -1,4 +1,4 @@
-# Build DSU 缁狅紕鎮婇崳?APK with raw SDK build-tools (no Gradle)
+# Build DSU Manager APK with raw SDK build-tools (no Gradle)
 $ErrorActionPreference = "Continue"
 $sdk = "$env:LOCALAPPDATA\Android\Sdk"
 $bt = "$sdk\build-tools\36.0.0"
@@ -10,11 +10,11 @@ $tmpOutDir = $null
 if ($asciiPath) {
   $proj = $realProj
 } else {
-  # aapt2/zipalign 等原生工具不认中文路径：临时映射 ASCII 盘符构建
+  # Native tools like aapt2/zipalign don't support non-ASCII paths: temporarily map an ASCII drive letter
   foreach ($d in @('R','S','T','U','V')) {
     if (-not (Test-Path "${d}:\")) { $substDrive = $d; break }
   }
-  if (-not $substDrive) { throw "没有可用盘符用于构建" }
+  if (-not $substDrive) { throw "No available drive letter for build" }
   & subst "${substDrive}:" "$realProj"
   $proj = "${substDrive}:"
   $tmpOutDir = Join-Path $env:TEMP ("DSU_out_" + [guid]::NewGuid().ToString('N'))

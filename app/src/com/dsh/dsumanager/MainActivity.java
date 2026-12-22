@@ -44,7 +44,7 @@ import java.util.concurrent.Executors;
 
 import rikka.shizuku.Shizuku;
 
-/** DSU Manager 2.0 主页 */
+/** DSU Manager 2.0 Main Screen */
 public class MainActivity extends Activity {
 
     private static final int REQ_IMAGE = 71;
@@ -53,10 +53,10 @@ public class MainActivity extends Activity {
     private static final int REQ_SHIZUKU = 81;
     private static final int REQ_IMAGE_MT = 74;
     private static final int REQ_TREE_MT = 75;
-    /** MT 管理器（正式版 / 共存版）包名；它声明了 ACTION_OPEN_DOCUMENT，可直接当文件选择器用。 */
+    /** MT Manager (release / canary) package names; declares ACTION_OPEN_DOCUMENT so it can act as a file picker. */
     private static final String[] MT_PKGS = {"bin.mt.plus", "bin.mt.plus.canary"};
     private static final String LAST_URI_KEY = "last_uri_";
-    /** 安卓自带文件选择器（DocumentsUI）的包名，优先于厂商自带的文件管理选择器。 */
+    /** Built-in Android file picker (DocumentsUI) package names, preferred over OEM file managers. */
     private static final String[] DOCUMENTS_UI_PKGS = {
             "com.google.android.documentsui", "com.android.documentsui"
     };
@@ -85,7 +85,7 @@ public class MainActivity extends Activity {
     private String pendingLogName;
     private Shizuku.OnRequestPermissionResultListener permissionListener;
 
-    // 待安装数据
+    // Pending installation data
     private ImageFormatDetector.Plan pendingPlan;
     private final ArrayList<PartInput> pendingFolder = new ArrayList<>();
     private boolean forceNativeOnce = false;
@@ -128,7 +128,7 @@ public class MainActivity extends Activity {
         if (ThemeUtil.isDark(this) != darkSnapshot) applyThemeNow();
     }
 
-    /** 深色 / 浅色切换：只用当前缓存的槽状态重建界面，不重新检测 DSU 槽。 */
+    /** Dark / light switch: rebuild UI from cached slot state without re-scanning DSU slots. */
     private void applyThemeNow() {
         darkSnapshot = ThemeUtil.isDark(this);
         P = ThemeUtil.palette(this);
@@ -144,7 +144,7 @@ public class MainActivity extends Activity {
             recreate();
             return;
         }
-        // 系统深色 / 浅色切换后立即重建界面，不重新检测 DSU 槽
+        // Immediately rebuild UI on system dark/light switch without re-scanning DSU slots
         if (ThemeUtil.isDark(this) != darkSnapshot) {
             applyThemeNow();
             return;
@@ -153,7 +153,7 @@ public class MainActivity extends Activity {
         detectEnvAndRefresh();
     }
 
-    // ---------------- UI 基础 ----------------
+    // ---------------- UI Basics ----------------
 
     private int dp(float v) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
@@ -240,7 +240,7 @@ public class MainActivity extends Activity {
         LinearLayout titleBox = new LinearLayout(this);
         titleBox.setOrientation(LinearLayout.VERTICAL);
         titleBox.addView(text("DSU Manager", 28f, P.onSurface, true));
-        subtitleView = text("正在检测环境…", 13f, P.onSurfaceVariant, false);
+        subtitleView = text("Detecting environment…", 13f, P.onSurfaceVariant, false);
         subtitleView.setPadding(0, dp(2), 0, 0);
         titleBox.addView(subtitleView);
         top.addView(titleBox, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -254,7 +254,7 @@ public class MainActivity extends Activity {
         bodyBox.setOrientation(LinearLayout.VERTICAL);
         content.addView(bodyBox);
 
-        fab = text("＋", 30f, P.onPrimaryContainer, false);
+        fab = text("+", 30f, P.onPrimaryContainer, false);
         fab.setGravity(Gravity.CENTER);
         fab.setBackground(rounded(P.primaryContainer, 100));
         fab.setElevation(dp(6));
@@ -302,7 +302,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ---------------- 环境检测 ----------------
+    // ---------------- Environment Detection ----------------
 
     private void detectEnvAndRefresh() {
         noRootMode = nativeDomain();
@@ -349,7 +349,7 @@ public class MainActivity extends Activity {
             ui.post(() -> {
                 state = fs;
                 activeSlot = state.activeSlot;
-                // 以 gsi_tool 的 running 为准：属性判断可能失效
+                // Trust gsi_tool's running flag: system property detection may fail
                 if (state.running) inDsu = true;
                 if (!inDsu) AppPrefs.setMainName(this, EnvDetector.mainSystemName(this));
                 render();
@@ -357,41 +357,41 @@ public class MainActivity extends Activity {
         });
     }
 
-    // ---------------- 渲染 ----------------
+    // ---------------- Rendering ----------------
 
     private void render() {
         bodyBox.removeAllViews();
         String sub;
         if (inDsu) {
             String slot = activeSlot == null || activeSlot.isEmpty() ? "" : activeSlot;
-            sub = "当前系统：" + (slot.isEmpty() ? "DSU" : slot + "（DSU）");
+            sub = "Current OS: " + (slot.isEmpty() ? "DSU" : slot + " (DSU)");
         } else {
-            sub = "当前系统：" + EnvDetector.systemDisplayName(this);
+            sub = "Current OS: " + EnvDetector.systemDisplayName(this);
         }
         subtitleView.setText(sub);
 
-        // DSU 状态卡
+        // DSU Status Card
         LinearLayout st = card(P.surfaceContainerHigh);
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(text("DSU 状态", 18f, P.onSurface, true),
+        head.addView(text("DSU Status", 18f, P.onSurface, true),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         String summary;
         if (rootMode) {
             if (inDsu) {
-                summary = "DSU 运行中" + (activeSlot == null || activeSlot.isEmpty() ? "" : "：" + activeSlot);
+                summary = "DSU Running" + (activeSlot == null || activeSlot.isEmpty() ? "" : ": " + activeSlot);
             } else {
-                summary = "主系统运行中";
+                summary = "Primary OS";
             }
-        } else if (shizukuMode) summary = nativeDomain() ? "Shizuku 免 Root" : "Shizuku 只读";
-        else summary = "未授权";
+        } else if (shizukuMode) summary = nativeDomain() ? "Shizuku Rootless" : "Shizuku Read-Only";
+        else summary = "Unauthorized";
         head.addView(chip(summary, P.secondaryContainer, P.onSecondaryContainer));
         st.addView(head);
 
-        String info = "槽数量：" + state.slots.size() + " 个";
-        if (activeSlot != null && !activeSlot.isEmpty()) info += "　活动槽：" + activeSlot;
-        if (state.freeKB > 0) info += "\n可用空间："+ DsuManager.fmtBytes(state.freeKB * 1024);
+        String info = "Slots: " + state.slots.size();
+        if (activeSlot != null && !activeSlot.isEmpty()) info += "  ·  Active: " + activeSlot;
+        if (state.freeKB > 0) info += "\nFree space: " + DsuManager.fmtBytes(state.freeKB * 1024);
         TextView infoTv = text(info, 12f, P.onSurfaceVariant, false);
         infoTv.setPadding(0, dp(8), 0, 0);
         st.addView(infoTv);
@@ -399,33 +399,33 @@ public class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setPadding(0, dp(12), 0, 0);
-        row.addView(actionButton("刷新", P.onPrimary, P.primary, v -> detectEnvAndRefresh()));
+        row.addView(actionButton("Refresh", P.onPrimary, P.primary, v -> detectEnvAndRefresh()));
         if (rootMode) {
             LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             gap.leftMargin = dp(8);
-            row.addView(actionButton("重启", P.onPrimaryContainer, P.primaryContainer,
+            row.addView(actionButton("Reboot", P.onPrimaryContainer, P.primaryContainer,
                     v -> showRebootPicker()), gap);
         }
         st.addView(row);
         bodyBox.addView(st, cardParams());
 
-        // 主系统卡
+        // Primary OS Card
         bodyBox.addView(mainSystemCard(), cardParams());
 
-        // 槽位
+        // Slots
         if (!rootMode && !shizukuMode) {
             LinearLayout c = card(P.surfaceContainer);
-            c.addView(text(noRootMode ? "原生安装（免 Root）" : "需要 Root 权限", 16f, P.onSurface, true));
+            c.addView(text(noRootMode ? "Native Install (Rootless)" : "Root Permission Required", 16f, P.onSurface, true));
             StringBuilder sb = new StringBuilder();
             if (noRootMode) {
-                sb.append("安装域为「原生安装」，使用无 Root 模式：需 Shizuku 授权。\n环境：");
-                sb.append(inDsu ? "DSU 运行中" : "主系统");
-                sb.append("\n安装 Shizuku 并授权后可只读查看槽位，并免 Root 安装单个 system.img。");
+                sb.append("Install mode is set to \"Native Install\" (rootless): Shizuku authorization required.\nEnvironment: ");
+                sb.append(inDsu ? "DSU Running" : "Primary OS");
+                sb.append("\nInstall and authorize Shizuku to view slots read-only and install a single system.img without Root.");
             } else {
-                sb.append("请先在 KernelSU / Magisk / Apatch 中允许本应用 root 请求。\n");
+                sb.append("Please grant root permission to this app in KernelSU / Magisk / APatch.\n");
                 if (EnvDetector.hasShizuku(this)) {
-                    sb.append("检测到 Shizuku：可在设置中把安装域切到「原生安装」以获得免 Root 能力。");
+                    sb.append("Shizuku detected: switch Install Mode to \"Native Install\" in Settings for rootless support.");
                 }
             }
             TextView t = text(sb.toString(), 12f, P.onSurfaceVariant, false);
@@ -435,17 +435,17 @@ public class MainActivity extends Activity {
         } else {
             if (shizukuMode) {
                 LinearLayout hint = card(P.surfaceContainer);
-                hint.addView(text(nativeDomain() ? "Shizuku 免 Root 模式" : "Shizuku 只读模式",
+                hint.addView(text(nativeDomain() ? "Shizuku Rootless Mode" : "Shizuku Read-Only Mode",
                         14f, P.onSurface, true));
                 hint.addView(text(nativeDomain()
-                                ? "已通过 Shizuku 获取槽位状态；可使用「原生安装」（DSU Sideloader 方式）免 Root 安装单个 system.img，启停/删除仍需 Root。"
-                                : "已通过 Shizuku 获取槽位状态；安装与启停需要 Root。可在设置中把安装域切到「原生安装」以获得免 Root 安装。",
+                                ? "Slot status loaded via Shizuku; you can use \"Native Install\" (DSU Sideloader method) to install a single system.img without Root. Enable/disable/delete still requires Root."
+                                : "Slot status loaded via Shizuku; installing and managing slots require Root. Switch Install Mode to \"Native Install\" in Settings for rootless installation.",
                         11f, P.onSurfaceVariant, false));
                 bodyBox.addView(hint, cardParams());
             }
             if (state.slots.isEmpty()) {
                 LinearLayout c = card(P.surfaceContainer);
-                c.addView(text("没有读到 DSU 槽", 16f, P.onSurface, true));
+                c.addView(text("No DSU slots found", 16f, P.onSurface, true));
                 bodyBox.addView(c, cardParams());
             } else {
                 for (DsuManager.Slot s : orderedSlots()) {
@@ -454,7 +454,7 @@ public class MainActivity extends Activity {
             }
         }
 
-        TextView footer = text("DSU Manager v2.9.1　·　开发者：XZY / 大肥鱼", 11f, P.onSurfaceVariant, false);
+        TextView footer = text("DSU Manager v2.9.1  ·  Developers: XZY / DaFeiYu", 11f, P.onSurfaceVariant, false);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, dp(14), 0, dp(8));
         bodyBox.addView(footer);
@@ -467,18 +467,18 @@ public class MainActivity extends Activity {
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(text("主系统", 18f, P.onSurface, true),
+        head.addView(text("Primary OS", 18f, P.onSurface, true),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         boolean mainRunning = !inDsu;
-        head.addView(chip(mainRunning ? "运行中" : "未运行",
+        head.addView(chip(mainRunning ? "Running" : "Not Running",
                 mainRunning ? P.success : P.surfaceVariant,
                 mainRunning ? Color.WHITE : P.onSurfaceVariant));
         c.addView(head);
 
         String name = inDsu ? AppPrefs.mainName(this) : EnvDetector.mainSystemName(this);
-        if (name == null || name.isEmpty()) name = "主系统";
+        if (name == null || name.isEmpty()) name = "Primary OS";
         String meta = name + "\nAndroid " + android.os.Build.VERSION.RELEASE;
-        if (inDsu) meta = "未运行（当前在 DSU 中）\n" + name;
+        if (inDsu) meta = "Not running (currently in DSU)\n" + name;
         TextView m = text(meta, 12f, P.onSurfaceVariant, false);
         m.setPadding(0, dp(8), 0, 0);
         c.addView(m);
@@ -487,7 +487,7 @@ public class MainActivity extends Activity {
             LinearLayout actions = new LinearLayout(this);
             actions.setOrientation(LinearLayout.HORIZONTAL);
             actions.setPadding(0, dp(12), 0, 0);
-            actions.addView(actionButton("重启到主系统",
+            actions.addView(actionButton("Reboot to Primary OS",
                     P.onPrimary, P.primary, v -> confirmRebootFromMainCard()));
             c.addView(actions);
         }
@@ -497,12 +497,12 @@ public class MainActivity extends Activity {
     private void confirmRebootFromMainCard() {
         ThemeUtil.applyDialogTheme(this);
         new AlertDialog.Builder(this)
-                .setTitle(inDsu ? "重启到主系统？" : "重启手机？")
+                .setTitle(inDsu ? "Reboot to Primary OS?" : "Reboot Phone?")
                 .setMessage(inDsu
-                        ? "将关闭 DSU 并重启，进入主系统。"
-                        : "立即重启手机。")
-                .setNegativeButton("取消", null)
-                .setPositiveButton("重启", (d, w) -> confirmBootMain())
+                        ? "This will disable DSU and reboot into the primary OS."
+                        : "Reboot your phone immediately.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Reboot", (d, w) -> confirmBootMain())
                 .show();
     }
 
@@ -521,17 +521,17 @@ public class MainActivity extends Activity {
         head.addView(nameTv, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         boolean running = inDsu && s.name.equals(activeSlot);
-        if (running) head.addView(chip("运行中", P.success, Color.WHITE));
-        else if (s.active) head.addView(chip("单次启动", P.secondaryContainer, P.onSecondaryContainer));
+        if (running) head.addView(chip("Running", P.success, Color.WHITE));
+        else if (s.active) head.addView(chip("One-Shot", P.secondaryContainer, P.onSecondaryContainer));
         c.addView(head);
 
         StringBuilder meta = new StringBuilder(
                 inDsu && s.totalKB == 0
-                        ? "占用：DSU 中不可读（主系统数据未挂载）"
-                        : "占用 " + DsuManager.fmtBytes(s.totalKB * 1024));
-        if (s.hasSystem) meta.append("　· system ✓");
-        if (s.hasUserdata) meta.append("　· userdata ✓");
-        if (s.imageCount > 2) meta.append("　· 分区 ").append(s.imageCount).append(" 个");
+                        ? "Usage: unreadable in DSU (primary OS data unmounted)"
+                        : "Used " + DsuManager.fmtBytes(s.totalKB * 1024));
+        if (s.hasSystem) meta.append(" · system ✓");
+        if (s.hasUserdata) meta.append(" · userdata ✓");
+        if (s.imageCount > 2) meta.append(" · ").append(s.imageCount).append(" partitions");
         TextView m = text(meta.toString(), 12f, P.onSurfaceVariant, false);
         m.setPadding(0, dp(6), 0, 0);
         c.addView(m);
@@ -540,13 +540,13 @@ public class MainActivity extends Activity {
             LinearLayout actions = new LinearLayout(this);
             actions.setOrientation(LinearLayout.HORIZONTAL);
             actions.setPadding(0, dp(12), 0, 0);
-            actions.addView(actionButton("启动一次", P.primary, withAlpha(P.primary, 26), v -> slotAction("enableOnce", s)));
+            actions.addView(actionButton("Boot Once", P.primary, withAlpha(P.primary, 26), v -> slotAction("enableOnce", s)));
             actions.addView(gap(dp(2)));
-            actions.addView(actionButton("每次启动", P.onPrimaryContainer, P.secondaryContainer, v -> slotAction("enableSticky", s)));
+            actions.addView(actionButton("Sticky", P.onPrimaryContainer, P.secondaryContainer, v -> slotAction("enableSticky", s)));
             actions.addView(gap(dp(2)));
-            actions.addView(actionButton("禁用", P.onSurface, withAlpha(P.onSurface, 22), v -> slotAction("disable", s)));
+            actions.addView(actionButton("Disable", P.onSurface, withAlpha(P.onSurface, 22), v -> slotAction("disable", s)));
             actions.addView(gap(dp(2)));
-            actions.addView(actionButton("删除", P.error, withAlpha(P.error, 22), v -> confirmDelete(s)));
+            actions.addView(actionButton("Delete", P.error, withAlpha(P.error, 22), v -> confirmDelete(s)));
             c.addView(actions);
         }
         return c;
@@ -604,7 +604,7 @@ public class MainActivity extends Activity {
             }
             final boolean ok = r.ok();
             ui.post(() -> {
-                toast(ok ? "操作成功（重启后生效）" : "操作失败：" + r.out.trim());
+                toast(ok ? "Operation succeeded (takes effect after reboot)" : "Operation failed: " + r.out.trim());
                 refreshAsync();
             });
         });
@@ -613,13 +613,13 @@ public class MainActivity extends Activity {
     private void confirmDelete(DsuManager.Slot s) {
         ThemeUtil.applyDialogTheme(this);
         new AlertDialog.Builder(this)
-                .setTitle("删除槽 " + s.name + "？")
-                .setMessage("会永久删除该槽的系统镜像和 userdata，不可恢复。")
-                .setNegativeButton("取消", null)
-                .setPositiveButton("删除", (d, w) -> io.execute(() -> {
+                .setTitle("Delete slot " + s.name + "?")
+                .setMessage("This will permanently delete the slot's system images and userdata. This cannot be undone.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Delete", (d, w) -> io.execute(() -> {
                     RootShell.Result r = DsuManager.deleteSlot(s.name, activeSlot);
                     ui.post(() -> {
-                        toast(r.ok() ? "已删除 " + s.name : "删除失败");
+                        toast(r.ok() ? "Deleted " + s.name : "Delete failed");
                         refreshAsync();
                     });
                 }))
@@ -629,7 +629,7 @@ public class MainActivity extends Activity {
     private void confirmBootMain() {
         io.execute(() -> {
             RootShell.Result r = DsuManager.bootMainSystem(inDsu);
-            ui.post(() -> toast(r.ok() ? "正在重启…" : "重启失败：" + r.out.trim()));
+            ui.post(() -> toast(r.ok() ? "Rebooting…" : "Reboot failed: " + r.out.trim()));
         });
     }
 
@@ -637,7 +637,7 @@ public class MainActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(24), dp(20), dp(24), dp(8));
-        box.addView(text("重命名槽 " + s.name, 18f, P.onSurface, true));
+        box.addView(text("Rename slot " + s.name, 18f, P.onSurface, true));
         EditText in = new EditText(this);
         in.setText(s.name);
         in.setSingleLine(true);
@@ -648,13 +648,13 @@ public class MainActivity extends Activity {
         box.addView(in);
         AlertDialog dlg = new AlertDialog.Builder(this)
                 .setView(box)
-                .setNegativeButton("取消", null)
-                .setPositiveButton("重命名", null)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Rename", null)
                 .create();
         dlg.setOnShowListener(d -> dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String n = in.getText().toString().trim();
             if (n.equals(s.name)) { dlg.dismiss(); return; }
-            if (!n.matches("[A-Za-z0-9_]+")) { toast("槽名只能用字母/数字/下划线"); return; }
+            if (!n.matches("[A-Za-z0-9_]+")) { toast("Slot name may only contain letters, digits, and underscores"); return; }
             dlg.dismiss();
             io.execute(() -> {
                 RootShell.Result r = DsuManager.renameSlot(s.name, n);
@@ -663,7 +663,7 @@ public class MainActivity extends Activity {
                     if (i >= 0) { slotOrder.set(i, n); saveSlotOrder(); }
                 }
                 ui.post(() -> {
-                    toast(r.ok() && r.out.contains("RENAMED_OK") ? "重命名" + n : "重命名失败：" + r.out.trim());
+                    toast(r.ok() && r.out.contains("RENAMED_OK") ? "Renamed to " + n : "Rename failed: " + r.out.trim());
                     refreshAsync();
                 });
             });
@@ -671,33 +671,33 @@ public class MainActivity extends Activity {
         dlg.show();
     }
 
-    // ---------------- 安装 ----------------
+    // ---------------- Installation ----------------
 
     private void showInstallChooser() {
         boolean shizukuOk = shizukuMode && ShizukuHelper.hasPermission();
         if (!rootMode && !shizukuOk) {
-            toast("需要 Root；或开启无 Root 模式并授权 Shizuku（仅支持单个 system.img）");
+            toast("Requires Root; or enable rootless mode and authorize Shizuku (single system.img only)");
             return;
         }
         String[] items;
         if (rootMode) {
             items = new String[]{
-                    "安装镜像 / 压缩包（img / super / zip / tar / gz）",
-                    "安装整包 ROM（已拆分的分区文件夹）"
+                    "Install Image / Archive (img / super / zip / tar / gz)",
+                    "Install Full ROM (extracted partitions folder)"
             };
         } else {
             items = new String[]{
-                    "安装 system.img / zip / tar / gz（原生安装，DSU Sideloader 方式）"
+                    "Install system.img / zip / tar / gz (Native Install, DSU Sideloader method)"
             };
         }
         ThemeUtil.applyDialogTheme(this);
         AlertDialog dlg = new AlertDialog.Builder(this)
-                .setTitle("安装 DSU")
+                .setTitle("Install DSU")
                 .setItems(items, (d, which) -> {
                     if (which == 0) pickImageFile();
                     else if (rootMode) pickFolder();
                 })
-                .setNegativeButton("取消", null)
+                .setNegativeButton("Cancel", null)
                 .create();
         dlg.show();
         if (dlg.getWindow() != null) dlg.getWindow().setBackgroundDrawable(rounded(P.surfaceContainerHigh, 28));
@@ -709,7 +709,7 @@ public class MainActivity extends Activity {
             pickViaMt(mt, REQ_IMAGE_MT);
             return;
         }
-        if ("mt".equals(AppPrefs.pickerSource(this))) toast("未安装 MT 管理器，已使用系统文件选择器");
+        if ("mt".equals(AppPrefs.pickerSource(this))) toast("MT Manager not installed; falling back to System File Picker");
         pickImageFileSystem();
     }
 
@@ -727,7 +727,7 @@ public class MainActivity extends Activity {
             pickViaMt(mt, REQ_TREE_MT);
             return;
         }
-        if ("mt".equals(AppPrefs.pickerSource(this))) toast("未安装 MT 管理器，已使用系统文件选择器");
+        if ("mt".equals(AppPrefs.pickerSource(this))) toast("MT Manager not installed; falling back to System File Picker");
         pickFolderSystem();
     }
 
@@ -739,7 +739,7 @@ public class MainActivity extends Activity {
         startSystemPicker(i, REQ_TREE);
     }
 
-    /** 已安装的 MT 管理器包名（正式版 / 共存版），未安装返回 null。 */
+    /** Installed MT Manager package name (release / canary), or null if not installed. */
     private String mtPackage() {
         PackageManager pm = getPackageManager();
         for (String pkg : MT_PKGS) {
@@ -752,7 +752,7 @@ public class MainActivity extends Activity {
         return null;
     }
 
-    /** 用 MT 管理器自己的文件选择界面（它声明了 ACTION_OPEN_DOCUMENT / GET_CONTENT）。 */
+    /** Use MT Manager's own file picker UI (declares ACTION_OPEN_DOCUMENT / GET_CONTENT). */
     private void pickViaMt(String pkg, int req) {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
@@ -765,13 +765,13 @@ public class MainActivity extends Activity {
         try {
             startActivityForResult(i, req);
         } catch (Throwable t) {
-            toast("无法打开 MT 管理器：" + t.getMessage());
+            toast("Unable to open MT Manager: " + t.getMessage());
         }
     }
 
     /**
-     * 使用安卓自带的文件选择器（DocumentsUI）启动；侧边栏会列出 MT 管理器等应用提供的存储位置。
-     * 若系统没有 DocumentsUI，则退回系统默认解析结果。
+     * Launch Android's built-in file picker (DocumentsUI); its sidebar lists storage providers such as MT Manager.
+     * Falls back to system default resolution if DocumentsUI is absent.
      */
     private void startSystemPicker(Intent i, int req) {
         try {
@@ -799,11 +799,11 @@ public class MainActivity extends Activity {
             if (resultCode == RESULT_OK && data != null && data.getData() != null
                     && pendingLogText != null) {
                 try (java.io.OutputStream out = getContentResolver().openOutputStream(data.getData())) {
-                    if (out == null) throw new RuntimeException("无法写入");
+                    if (out == null) throw new RuntimeException("Unable to write");
                     out.write(pendingLogText.getBytes("UTF-8"));
-                    toast("日志已保存");
+                    toast("Log saved");
                 } catch (Throwable t) {
-                    toast("保存日志失败：" + t.getMessage());
+                    toast("Failed to save log: " + t.getMessage());
                 }
             }
             pendingLogText = null;
@@ -826,7 +826,7 @@ public class MainActivity extends Activity {
             rememberUri(REQ_TREE, tree);
             scanFolder(tree);
         } else if (requestCode == REQ_TREE_MT) {
-            // MT 管理器只能选文件：取所选文件所在目录作为整包 ROM 文件夹
+            // MT Manager can only pick files: use the selected file's parent directory as the full ROM folder
             String path = pathOf(data.getData());
             String dir = null;
             if (path != null) {
@@ -834,14 +834,14 @@ public class MainActivity extends Activity {
                 dir = f.isDirectory() ? path : f.getParent();
             }
             if (dir == null) {
-                toast("未能从 MT 管理器返回的路径定位文件夹，请改用系统文件选择器");
+                toast("Could not locate folder from MT Manager path; please use System File Picker instead");
             } else {
                 scanFolderPath(dir);
             }
         }
     }
 
-    /** 打开所选文件的输入流：优先 ContentResolver（SAF / MT 管理器的 FileProvider），失败时若能拿到真实路径则用 root 读取。 */
+    /** Open input stream for selected file: prefer ContentResolver (SAF / MT Manager FileProvider), fall back to root cat if real path is available. */
     private InputStream openUriStream(Uri uri) throws Exception {
         try {
             InputStream in = getContentResolver().openInputStream(uri);
@@ -854,10 +854,10 @@ public class MainActivity extends Activity {
             return new ProcessBuilder(su, "-c", "cat '" + path.replace("'", "'\\''") + "'")
                     .redirectError(ProcessBuilder.Redirect.DISCARD).start().getInputStream();
         }
-        throw new RuntimeException("无法读取所选文件");
+        throw new RuntimeException("Unable to read selected file");
     }
 
-    /** 从 MT 管理器等返回的 URI 中取出文件系统路径；取不到返回 null。 */
+    /** Extract filesystem path from a URI returned by MT Manager etc.; returns null if unavailable. */
     private String pathOf(Uri uri) {
         if (uri == null) return null;
         String p = uri.getPath();
@@ -870,7 +870,7 @@ public class MainActivity extends Activity {
         return null;
     }
 
-    /** 申请持久化 URI 权限（下次可直接访问同一来源）。 */
+    /** Request persistent URI permission so the same source can be accessed next time. */
     private void takePersist(Uri uri) {
         try {
             getContentResolver().takePersistableUriPermission(uri,
@@ -913,19 +913,19 @@ public class MainActivity extends Activity {
     private void analyzePackage(Uri uri, String name, long size) {
         final ArrayList<String> logs = new ArrayList<>();
         clearInstallCache();
-        AlertDialog dlg = progressDialog("正在分析安装包", false);
+        AlertDialog dlg = progressDialog("Analyzing package…", false);
         dlg.show();
         io.execute(() -> {
             ImageFormatDetector.Plan plan;
             try (InputStream in = openUriStream(uri)) {
-                if (in == null) throw new RuntimeException("无法读取文件");
+                if (in == null) throw new RuntimeException("Unable to read file");
                 plan = ImageFormatDetector.prepare(in, size, imageCache, s -> {
                     logs.add(s);
                     ui.post(() -> setProgressText(dlg, s));
                 });
             } catch (Throwable t) {
                 plan = new ImageFormatDetector.Plan();
-                plan.error = "读取失败："+ t.getMessage();
+                plan.error = "Read failed: " + t.getMessage();
                 logs.add(plan.error);
             }
             final ImageFormatDetector.Plan fp = plan;
@@ -933,7 +933,7 @@ public class MainActivity extends Activity {
                 dlg.dismiss();
                 if (fp.error != null && !fp.error.isEmpty()) {
                     clearInstallCache();
-                    showFailureDialog("解析安装包失败", fp.error, logs, null);
+                    showFailureDialog("Failed to parse package", fp.error, logs, null);
                     return;
                 }
                 boolean planOk = fp.rawFile != null
@@ -941,13 +941,13 @@ public class MainActivity extends Activity {
                         || (fp.kind == ImageFormatDetector.KIND_MULTI && !fp.partFiles.isEmpty());
                 if (!planOk) {
                     clearInstallCache();
-                    showFailureDialog("没有可安装的镜像",
-                            "请选择 system.img / super.img / 含分区镜像的 zip/tar", logs, null);
+                    showFailureDialog("No installable image found",
+                            "Please select system.img, super.img, or a zip/tar containing partition images", logs, null);
                     return;
                 }
                 pendingPlan = fp;
                 pendingFolder.clear();
-                showPlanDialog("镜像安装："+ fp.label, planSummary(fp), fp.totalBytes);
+                showPlanDialog("Install Image: " + fp.label, planSummary(fp), fp.totalBytes);
             });
         });
     }
@@ -979,7 +979,7 @@ public class MainActivity extends Activity {
                     }
                 }
             } catch (Throwable t) {
-                ui.post(() -> showFailureDialog("读取文件夹失败", String.valueOf(t.getMessage()),
+                ui.post(() -> showFailureDialog("Failed to read folder", String.valueOf(t.getMessage()),
                         new ArrayList<>(), null));
                 return;
             }
@@ -987,7 +987,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** 用 root 按路径扫描已拆分的 ROM 文件夹（MT 管理器选文件夹时用）。 */
+    /** Scan an extracted ROM folder by path using root (used when picking a folder via MT Manager). */
     private void scanFolderPath(String dir) {
         io.execute(() -> {
             final ArrayList<PartInput> parts = new ArrayList<>();
@@ -1017,7 +1017,7 @@ public class MainActivity extends Activity {
                     }
                 }
             } catch (Throwable t) {
-                ui.post(() -> showFailureDialog("读取文件夹失败", String.valueOf(t.getMessage()),
+                ui.post(() -> showFailureDialog("Failed to read folder", String.valueOf(t.getMessage()),
                         new ArrayList<>(), null));
                 return;
             }
@@ -1030,7 +1030,7 @@ public class MainActivity extends Activity {
         boolean hasSystem = false;
         for (PartInput pi : parts) if ("system".equals(pi.name)) hasSystem = true;
         if (!hasSystem) {
-            ui.post(() -> toast("文件夹缺少 system.img"));
+            ui.post(() -> toast("Folder is missing system.img"));
             return;
         }
         ui.post(() -> {
@@ -1041,19 +1041,19 @@ public class MainActivity extends Activity {
             StringBuilder sb = new StringBuilder();
             for (PartInput pi : parts) {
                 total += pi.size;
-                sb.append("  · ").append(pi.name).append("：")
+                sb.append("  · ").append(pi.name).append(": ")
                         .append(DsuManager.fmtBytes(pi.size)).append('\n');
             }
-            showPlanDialog("整包 ROM（" + parts.size() + " 个分区）",
-                    sb + "合计："+ DsuManager.fmtBytes(total), total);
+            showPlanDialog("Full ROM (" + parts.size() + " partitions)",
+                    sb + "Total: " + DsuManager.fmtBytes(total), total);
         });
     }
 
-    /** 读取整包 ROM 的分区流：SAF 的 content:// 走 ContentResolver，MT 管理器选的路径用 root 读取。 */
+    /** Open partition stream for a full ROM: SAF content:// via ContentResolver, MT Manager file paths via root. */
     private InputStream openPartStream(PartInput pi) throws Exception {
         if ("file".equals(pi.uri.getScheme())) {
             String su = RootShell.findSu();
-            if (su == null) throw new RuntimeException("没有 root 权限，无法读取 " + pi.display);
+            if (su == null) throw new RuntimeException("No root permission to read " + pi.display);
             String path = pi.uri.getPath().replace("'", "'\\''");
             return new ProcessBuilder(su, "-c", "cat '" + path + "'")
                     .redirectError(ProcessBuilder.Redirect.DISCARD).start().getInputStream();
@@ -1073,33 +1073,33 @@ public class MainActivity extends Activity {
 
     private String planSummary(ImageFormatDetector.Plan p) {
         if (p.kind == ImageFormatDetector.KIND_SINGLE) {
-            return "检测到单系统镜像\n大小："+ DsuManager.fmtBytes(p.totalBytes)
-                    + "\n将作为 system 分区安装。";
+            return "Single system image detected\nSize: " + DsuManager.fmtBytes(p.totalBytes)
+                    + "\nWill be installed as the system partition.";
         }
         if (p.kind == ImageFormatDetector.KIND_MULTI) {
-            StringBuilder sb = new StringBuilder("检测到 " + p.partFiles.size() + " 个分区镜像：\n");
+            StringBuilder sb = new StringBuilder("Detected " + p.partFiles.size() + " partition images:\n");
             int shown = 0;
             long total = 0;
             for (ImageFormatDetector.PartFile pf : p.partFiles) {
                 total += pf.size;
                 if (shown++ < 8) {
-                    sb.append("  · ").append(pf.name).append("：")
+                    sb.append("  · ").append(pf.name).append(": ")
                             .append(DsuManager.fmtBytes(pf.size)).append('\n');
                 }
             }
-            if (p.partFiles.size() > 8) sb.append("　· 分区 ").append(p.partFiles.size()).append(" 个\n");
-            sb.append("合计：").append(DsuManager.fmtBytes(total));
+            if (p.partFiles.size() > 8) sb.append("  · ").append(p.partFiles.size()).append(" partitions total\n");
+            sb.append("Total: ").append(DsuManager.fmtBytes(total));
             return sb.toString();
         }
-        StringBuilder sb = new StringBuilder("检测到 " + p.partitions.size() + " 个分区：\n");
+        StringBuilder sb = new StringBuilder("Detected " + p.partitions.size() + " partitions:\n");
         int shown = 0;
         long total = 0;
         for (SuperImage.Partition sp : p.partitions) {
             total += sp.size;
-            if (shown++ < 8) sb.append("  · ").append(sp.name).append("：").append(DsuManager.fmtBytes(sp.size)).append('\n');
+            if (shown++ < 8) sb.append("  · ").append(sp.name).append(": ").append(DsuManager.fmtBytes(sp.size)).append('\n');
         }
-        if (p.partitions.size() > 8) sb.append("　· 分区 ").append(p.partitions.size()).append(" 个\n");
-        sb.append("合计：").append(DsuManager.fmtBytes(total));
+        if (p.partitions.size() > 8) sb.append("  · ").append(p.partitions.size()).append(" partitions total\n");
+        sb.append("Total: ").append(DsuManager.fmtBytes(total));
         return sb.toString();
     }
 
@@ -1111,7 +1111,7 @@ public class MainActivity extends Activity {
         TextView info = text(summary, 12f, P.onSurfaceVariant, false);
         info.setPadding(0, dp(8), 0, dp(12));
         box.addView(info);
-        box.addView(text("槽名称", 12f, P.onSurfaceVariant, false));
+        box.addView(text("Slot Name", 12f, P.onSurfaceVariant, false));
         EditText slotIn = new EditText(this);
         slotIn.setText(DsuManager.guessNewSlot(state));
         slotIn.setSingleLine(true);
@@ -1120,7 +1120,7 @@ public class MainActivity extends Activity {
         slotIn.setBackground(roundedStroke(P.surfaceVariant, 12, P.outline, 1));
         slotIn.setPadding(dp(12), dp(8), dp(12), dp(8));
         box.addView(slotIn);
-        box.addView(text("userdata 大小（GB）", 12f, P.onSurfaceVariant, false));
+        box.addView(text("userdata Size (GB)", 12f, P.onSurfaceVariant, false));
         EditText gbIn = new EditText(this);
         gbIn.setText("8");
         gbIn.setInputType(InputType.TYPE_CLASS_NUMBER);
@@ -1130,22 +1130,22 @@ public class MainActivity extends Activity {
         gbIn.setBackground(roundedStroke(P.surfaceVariant, 12, P.outline, 1));
         gbIn.setPadding(dp(12), dp(8), dp(12), dp(8));
         box.addView(gbIn);
-        TextView hint = text("安装域：" + ("native".equals(AppPrefs.installDomain(this))
-                ? "原生安装（DSU Sideloader 方式，Shizuku 免 Root，仅单 system.img）"
-                : "软件安装（super / 整包多分区，需 Root；单 system.img 建议用原生安装）")
-                + "\n安装后默认单次启动，下次开机回主系统。", 11f, P.onSurfaceVariant, false);
+        TextView hint = text("Install mode: " + ("native".equals(AppPrefs.installDomain(this))
+                ? "Native Install (DSU Sideloader method, Shizuku rootless, single system.img only)"
+                : "Software Install (super / full ROM multi-partition, requires Root; Native Install recommended for single system.img)")
+                + "\nDefaults to one-shot boot after installation; next reboot returns to primary OS.", 11f, P.onSurfaceVariant, false);
         hint.setPadding(0, dp(10), 0, 0);
         box.addView(hint);
 
         AlertDialog dlg = new AlertDialog.Builder(this)
                 .setView(box)
-                .setNegativeButton("取消", (d, w) -> discardPendingPlan())
+                .setNegativeButton("Cancel", (d, w) -> discardPendingPlan())
                 .setOnCancelListener(d -> discardPendingPlan())
-                .setPositiveButton("开始安装", null)
+                .setPositiveButton("Start Install", null)
                 .create();
         dlg.setOnShowListener(d -> dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String slot = slotIn.getText().toString().trim();
-            if (!slot.matches("[A-Za-z0-9_]+")) { toast("槽名只能字母/数字/下划线"); return; }
+            if (!slot.matches("[A-Za-z0-9_]+")) { toast("Slot name may only contain letters, digits, and underscores"); return; }
             int gb;
             try { gb = Integer.parseInt(gbIn.getText().toString().trim()); } catch (Exception e) { gb = 8; }
             if (gb < 1) gb = 1;
@@ -1158,14 +1158,14 @@ public class MainActivity extends Activity {
 
     private void showRebootPicker() {
         final String[] names = new String[state.slots.size() + 1];
-        names[0] = "主系统";
+        names[0] = "Primary OS";
         for (int i = 0; i < state.slots.size(); i++) {
             DsuManager.Slot s = state.slots.get(i);
-            names[i + 1] = s.name + (s.name.equals(activeSlot) ? "（当前）" : "");
+            names[i + 1] = s.name + (s.name.equals(activeSlot) ? " (Current)" : "");
         }
         ThemeUtil.applyDialogTheme(this);
         new AlertDialog.Builder(this)
-                .setTitle("重启到")
+                .setTitle("Reboot To")
                 .setItems(names, (d, which) -> {
                     if (which == 0) {
                         confirmRebootFromMainCard();
@@ -1173,12 +1173,12 @@ public class MainActivity extends Activity {
                         askRebootToDsu(state.slots.get(which - 1).name);
                     }
                 })
-                .setNegativeButton("取消", null)
+                .setNegativeButton("Cancel", null)
                 .show();
     }
 
     private void confirmRebootToDsu() {
-        if (state.slots.isEmpty()) { toast("没有可启动的 DSU 槽"); return; }
+        if (state.slots.isEmpty()) { toast("No bootable DSU slots available"); return; }
         if (state.slots.size() == 1) {
             askRebootToDsu(state.slots.get(0).name);
             return;
@@ -1187,22 +1187,22 @@ public class MainActivity extends Activity {
         for (int i = 0; i < state.slots.size(); i++) names[i] = state.slots.get(i).name;
         ThemeUtil.applyDialogTheme(this);
         new AlertDialog.Builder(this)
-                .setTitle("重启到哪个 DSU 槽？")
+                .setTitle("Reboot to which DSU slot?")
                 .setItems(names, (d, which) -> askRebootToDsu(names[which]))
-                .setNegativeButton("取消", null)
+                .setNegativeButton("Cancel", null)
                 .show();
     }
 
     private void askRebootToDsu(String slot) {
         String msg = inDsu
-                ? "将切换到该 DSU 槽并立即重启。"
-                : "将启用该槽并立即重启，仅本次启动；下次开机会回到主系统。";
+                ? "Switch to this DSU slot and reboot immediately."
+                : "Enable this slot for a one-shot boot and reboot immediately; next reboot will return to the primary OS.";
         ThemeUtil.applyDialogTheme(this);
         new AlertDialog.Builder(this)
-                .setTitle("重启到 DSU「" + slot + "」？")
+                .setTitle("Reboot to DSU \"" + slot + "\"?")
                 .setMessage(msg)
-                .setNegativeButton("取消", null)
-                .setPositiveButton("启用并重启", (d, w) -> rebootToDsu(slot))
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Enable & Reboot", (d, w) -> rebootToDsu(slot))
                 .show();
     }
 
@@ -1210,11 +1210,11 @@ public class MainActivity extends Activity {
         io.execute(() -> {
             RootShell.Result r = DsuManager.enableOnceFallback(slot);
             if (r == null || !(r.ok() || r.out.contains("ENABLED_OK"))) {
-                ui.post(() -> toast("启用 DSU 失败：" + (r == null ? "无返回" : r.out.trim())));
+                ui.post(() -> toast("Failed to enable DSU: " + (r == null ? "no output" : r.out.trim())));
                 return;
             }
             if (inDsu) {
-                // 在 DSU 中切换槽位：不能 gsi_tool disable，否则会回到主系统
+                // Switching slots inside DSU: do not run gsi_tool disable or it will return to primary OS
                 RootShell.runRoot("reboot", 120);
             } else {
                 DsuManager.bootMainSystem(false);
@@ -1228,10 +1228,11 @@ public class MainActivity extends Activity {
 
     private void showNativeLaunchedDialog() {
         ThemeUtil.applyDialogTheme(this);
-        AlertDialog dlg = new AlertDialog.Builder(this)                .setTitle("已调起系统 DSU 安装器")
-                .setMessage("请在系统弹出的「动态系统更新」确认框里点「安装」。"
-                        + "安装完成后可通过系统通知直接启动 DSU；回到本应用刷新即可看到新槽位。")
-                .setPositiveButton("知道了", null)
+        AlertDialog dlg = new AlertDialog.Builder(this)
+                .setTitle("System DSU Installer Launched")
+                .setMessage("Tap \"Install\" in the system \"Dynamic System Updates\" confirmation dialog. "
+                        + "Once installation finishes, you can boot into DSU from the system notification; return here and refresh to see the new slot.")
+                .setPositiveButton("Got It", null)
                 .create();
         dlg.show();
         if (dlg.getWindow() != null) {
@@ -1242,37 +1243,37 @@ public class MainActivity extends Activity {
     private void startInstall(String slot, long userdataBytes) {
         if (state.running) {
             clearInstallCache();
-            toast("当前正在运行 DSU，请回主系统后再安装");
+            toast("Currently running in DSU; please return to the primary OS before installing");
             return;
         }
         final boolean nativeModeDomain = nativeDomain() || forceNativeOnce;
         forceNativeOnce = false;
         if (!rootMode && !nativeModeDomain) {
             clearInstallCache();
-            toast("需要 Root；无 Root 请把安装域切到「原生安装」并授权 Shizuku");
+            toast("Root required; for rootless install, switch Install Mode to \"Native Install\" and authorize Shizuku");
             return;
         }
         if (!rootMode && !ShizukuHelper.hasPermission()) {
             clearInstallCache();
-            toast("无 Root 安装需要 Shizuku 授权");
+            toast("Rootless install requires Shizuku authorization");
             return;
         }
         boolean detail = AppPrefs.showInstallDetails(this);
         final InstallLogger log = new InstallLogger(this, slot);
-        log.add("=== DSU Manager 2.9.1 安装开始 ===");
+        log.add("=== DSU Manager 2.9.1 Install Start ===");
         log.add("slot=" + slot + " userdata=" + DsuManager.fmtBytes(userdataBytes)
                 + " domain=" + AppPrefs.installDomain(this));
 
         ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(1000);
         bar.setProgress(0);
-        TextView status = text("准备中…", 13f, P.onSurfaceVariant, false);
+        TextView status = text("Preparing…", 13f, P.onSurfaceVariant, false);
         status.setPadding(0, dp(6), 0, dp(10));
         TextView logView = null;
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(24), dp(20), dp(24), dp(16));
-        box.addView(text("正在安装", 16f, P.onSurface, true));
+        box.addView(text("Installing", 16f, P.onSurface, true));
         box.addView(status);
         box.addView(bar);
         if (detail) {
@@ -1304,10 +1305,10 @@ public class MainActivity extends Activity {
             try {
                 if (nativeModeDomain) {
                     if (plan == null || plan.kind != ImageFormatDetector.KIND_SINGLE) {
-                        throw new RuntimeException("原生安装（DSU Sideloader 方式）只支持单个 system.img；"
-                                + "super / 整包文件夹请改用软件安装（需 Root）");
+                        throw new RuntimeException("Native Install (DSU Sideloader method) only supports a single system.img; "
+                                + "please use Software Install (requires Root) for super.img or full ROM folders");
                     }
-                    log.add("原生安装（DSU Sideloader 方式，Shizuku 免 Root 可用）");
+                    log.add("Native Install (DSU Sideloader method, Shizuku rootless supported)");
                     final int[] lastPct = {-1};
                     DsuSideloadInstaller.Result nr = DsuSideloadInstaller.install(
                             this, plan.rawFile, plan.totalBytes, userdataBytes,
@@ -1343,14 +1344,14 @@ public class MainActivity extends Activity {
                         try (InputStream sysIn = new FileInputStream(plan.rawFile)) {
                             installOne(slot, "system", sysIn, plan.size, userdataBytes, true,
                                     log, status, bar, fLogView, doneBytes, totalBytes, actual -> {
-                                log.add("system 写入完成");
+                                log.add("system write complete");
                             });
                         }
                     } else if (plan.kind == ImageFormatDetector.KIND_MULTI) {
                         for (ImageFormatDetector.PartFile pf : plan.partFiles) {
-                            log.add("安装分区 " + pf.name + "（" + DsuManager.fmtBytes(pf.size) + "）");
-                            ui.post(() -> status.setText("安装 " + pf.name
-                                    + "（" + (doneParts[0] + 1) + "/" + parts + "）"));
+                            log.add("Installing partition " + pf.name + " (" + DsuManager.fmtBytes(pf.size) + ")");
+                            ui.post(() -> status.setText("Installing " + pf.name
+                                    + " (" + (doneParts[0] + 1) + "/" + parts + ")"));
                             try (InputStream in = new FileInputStream(pf.file)) {
                                 installOne(slot, pf.name, in, pf.size, userdataBytes,
                                         "system".equals(pf.name) && doneParts[0] == 0,
@@ -1360,9 +1361,9 @@ public class MainActivity extends Activity {
                         }
                     } else {
                         for (SuperImage.Partition sp : plan.partitions) {
-                            log.add("安装分区 " + sp.name + "（" + DsuManager.fmtBytes(sp.size) + "）");
-                            ui.post(() -> status.setText("安装 " + sp.name
-                                    + "（" + (doneParts[0] + 1) + "/" + parts + "）"));
+                            log.add("Installing partition " + sp.name + " (" + DsuManager.fmtBytes(sp.size) + ")");
+                            ui.post(() -> status.setText("Installing " + sp.name
+                                    + " (" + (doneParts[0] + 1) + "/" + parts + ")"));
                             InputStream in = SuperImage.openPartition(plan.rawFile, sp);
                             installOne(slot, sp.name, in, sp.size, userdataBytes,
                                     "system".equals(sp.name) && doneParts[0] == 0,
@@ -1372,11 +1373,11 @@ public class MainActivity extends Activity {
                     }
                 } else {
                     for (PartInput pi : folder) {
-                        log.add("安装分区 " + pi.name + "（" + DsuManager.fmtBytes(pi.size) + "）");
-                        ui.post(() -> status.setText("安装 " + pi.name
-                                + "（" + (doneParts[0] + 1) + "/" + parts + "）"));
+                        log.add("Installing partition " + pi.name + " (" + DsuManager.fmtBytes(pi.size) + ")");
+                        ui.post(() -> status.setText("Installing " + pi.name
+                                + " (" + (doneParts[0] + 1) + "/" + parts + ")"));
                         InputStream in = openPartStream(pi);
-                        if (in == null) throw new RuntimeException("无法读取 " + pi.display);
+                        if (in == null) throw new RuntimeException("Unable to read " + pi.display);
                         try {
                             installOne(slot, pi.name, in, pi.size, userdataBytes,
                                     "system".equals(pi.name) && doneParts[0] == 0,
@@ -1407,9 +1408,9 @@ public class MainActivity extends Activity {
                             + "rm -rf '/data/gsi/dsu/" + slot + "/' '/metadata/gsi/dsu/" + slot + "/'; "
                             + "if [ \"$(cat /metadata/gsi/dsu/active 2>/dev/null)\" = \"" + slot + "\" ]; then "
                             + "  : > /metadata/gsi/dsu/active; rm -f /metadata/gsi/dsu/one_shot_boot; fi", 60);
-                    log.add("已清理失败的槽位，可选原生安装重试");
+                    log.add("Cleaned up failed slot; Native Install retry available");
                 } else {
-                    // 不再重试：无论成败都清掉本次安装缓存
+                    // No retry: clean up install cache regardless of outcome
                     clearInstallCache();
                 }
                 ui.post(() -> {
@@ -1417,7 +1418,7 @@ public class MainActivity extends Activity {
                     if (canFallback) {
                         showSoftwareFallbackDialog(reason, log, slot, userdataBytes);
                     } else {
-                        showFailureDialog("安装失败", reason, null, log);
+                        showFailureDialog("Installation Failed", reason, null, log);
                     }
                     refreshAsync();
                 });
@@ -1425,14 +1426,14 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** 放弃待安装的安装包（取消安装 / 关闭失败重试弹窗）：清掉缓存，不留临时文件。 */
+    /** Discard pending package (on cancel or dismissing retry dialog): clear cache so no temp files remain. */
     private void discardPendingPlan() {
         pendingPlan = null;
         pendingFolder.clear();
         clearInstallCache();
     }
 
-    /** 安装结束（无论成败）后清理本次安装产生的缓存（cache/images 下的 raw、解压、sparse 转换等临时文件）。 */
+    /** Clean up temporary install cache (raw, extracted, sparse-converted files under cache/images) after install finishes. */
     private void clearInstallCache() {
         final int[] deleted = {0};
         try {
@@ -1474,7 +1475,7 @@ public class MainActivity extends Activity {
         boolean nativeMode = "native".equals(AppPrefs.installDomain(this)) && size == totalBytes;
         RootShell.Result r;
         if (nativeMode) {
-            log.add("原生安装（文件重定向）");
+            log.add("Native install (file redirection)");
             File tmp = new File(imageCache, "native_" + System.currentTimeMillis() + ".img");
             try {
                 try (java.io.FileOutputStream fos = new java.io.FileOutputStream(tmp)) {
@@ -1499,7 +1500,7 @@ public class MainActivity extends Activity {
                         }
                         if (written - last[0] >= 128L * 1024 * 1024) {
                             last[0] = written;
-                            String line = partition + " 个"+ DsuManager.fmtBytes(written)
+                            String line = partition + " " + DsuManager.fmtBytes(written)
                                     + " / " + DsuManager.fmtBytes(total);
                             log.add(line);
                             if (logView != null) ui.post(() -> logView.append("\n" + line));
@@ -1511,21 +1512,21 @@ public class MainActivity extends Activity {
         log.add("gsi_tool rc=" + r.code + " " + (out.length() > 500 ? out.substring(0, 500) : out));
         if (after != null) after.run(r.ok() && (out.contains("INSTALL_OK") || out.contains("Please reboot")));
         if (!(out.contains("INSTALL_OK") || out.contains("Please reboot") || (r.ok() && nativeMode))) {
-            throw new RuntimeException(partition + " 安装失败："+ out.trim());
+            throw new RuntimeException(partition + " install failed: " + out.trim());
         }
     }
 
     private String analyzeFailure(String out) {
         String s = out == null ? "" : out.toLowerCase(Locale.US);
-        if (s.contains("err_slot_exists")) return "槽已存在，请换一个槽名或先删除旧槽。";
-        if (s.contains("no su binary")) return "没有拿到 Root 权限。";
-        if (s.contains("operation not permitted") || s.contains("eperm")) return "权限被 SELinux 拒绝（gsid 限制）。";
-        if (s.contains("in progress")) return "gsid 上一次安装未结束，已尝试 cancel，请重试。";
-        if (s.contains("no space")) return "存储空间不足。";
-        if (s.contains("err_no_tool")) return "系统缺少 gsi_tool。";
-        if (s.contains("timeout")) return "执行超时（镜像较大或写入卡住）。";
-        if (s.contains("install_failed")) return "gsi_tool 返回失败（rc 见日志）。";
-        if (out == null || out.trim().isEmpty()) return "未知错误，请查看日志。";
+        if (s.contains("err_slot_exists")) return "Slot already exists; choose another slot name or delete the old slot first.";
+        if (s.contains("no su binary")) return "Root permission not granted.";
+        if (s.contains("operation not permitted") || s.contains("eperm")) return "Permission denied by SELinux (gsid restriction).";
+        if (s.contains("in progress")) return "Previous gsid installation did not finish; attempted cancel, please retry.";
+        if (s.contains("no space")) return "Insufficient storage space.";
+        if (s.contains("err_no_tool")) return "System is missing gsi_tool.";
+        if (s.contains("timeout")) return "Execution timed out (large image or write stalled).";
+        if (s.contains("install_failed")) return "gsi_tool returned failure (see log for exit code).";
+        if (out == null || out.trim().isEmpty()) return "Unknown error; please check the log.";
         String first = out.trim().split("\n")[0];
         return first.length() > 200 ? first.substring(0, 200) : first;
     }
@@ -1534,20 +1535,20 @@ public class MainActivity extends Activity {
         return userdataBytes;
     }
 
-    // ---------------- 结果对话框 ----------------
+    // ---------------- Result Dialogs ----------------
 
     private void showSuccessDialog(String slot, int parts, InstallLogger log) {
         ThemeUtil.applyDialogTheme(this);
         AlertDialog dlg = new AlertDialog.Builder(this)
-                .setTitle("安装成功")
-                .setMessage("已安装到 DSU 槽「" + slot + "」\n共 " + parts + " 个分区。")
-                .setPositiveButton("保存日志", (d, w) -> saveLogViaSaf(log.text(), log.fileName()))
-                .setNeutralButton("重启进入", (d, w) -> io.execute(() -> {
+                .setTitle("Installation Successful")
+                .setMessage("Installed to DSU slot \"" + slot + "\"\nTotal: " + parts + " partition(s).")
+                .setPositiveButton("Save Log", (d, w) -> saveLogViaSaf(log.text(), log.fileName()))
+                .setNeutralButton("Reboot Now", (d, w) -> io.execute(() -> {
                     DsuManager.enableOnce(slot);
                     RootShell.Result r = DsuManager.bootMainSystem(inDsu);
-                    ui.post(() -> toast("正在重启…"));
+                    ui.post(() -> toast("Rebooting…"));
                 }))
-                .setNegativeButton("关闭", null)
+                .setNegativeButton("Close", null)
                 .create();
         dlg.show();
         if (dlg.getWindow() != null) dlg.getWindow().setBackgroundDrawable(rounded(P.surfaceContainerHigh, 28));
@@ -1564,26 +1565,26 @@ public class MainActivity extends Activity {
         try {
             startActivityForResult(i, REQ_SAVE_LOG);
         } catch (Throwable t) {
-            toast("没有可用的文件保存器");
+            toast("No file saver app available");
         }
     }
 
     private void showSoftwareFallbackDialog(String reason, InstallLogger log, String slot, long userdataBytes) {
         ThemeUtil.applyDialogTheme(this);
         AlertDialog dlg = new AlertDialog.Builder(this)
-                .setTitle("软件安装失败")
+                .setTitle("Software Install Failed")
                 .setMessage(reason + "\n\n"
-                        + "KernelSU 等 Root 方案下，gsi_tool 向 gsid 提交镜像数据可能被 SELinux 拒绝。\n"
-                        + "可改用「原生安装」（系统 DSU 安装器）重试这个单 system.img。")
-                .setPositiveButton("改用原生安装", (d, w) -> {
+                        + "Under root solutions such as KernelSU, gsi_tool committing image data to gsid may be denied by SELinux.\n"
+                        + "You can retry this single system.img using \"Native Install\" (system DSU installer).")
+                .setPositiveButton("Switch to Native Install", (d, w) -> {
                     forceNativeOnce = true;
                     startInstall(slot, userdataBytes);
                 })
-                .setNeutralButton("保存日志", (d, w) -> {
+                .setNeutralButton("Save Log", (d, w) -> {
                     clearInstallCache();
                     saveLogViaSaf(log.text(), log.fileName());
                 })
-                .setNegativeButton("关闭", (d, w) -> clearInstallCache())
+                .setNegativeButton("Close", (d, w) -> clearInstallCache())
                 .setOnCancelListener(d -> clearInstallCache())
                 .create();
         dlg.show();
@@ -1594,7 +1595,7 @@ public class MainActivity extends Activity {
 
     private void showFailureDialog(String title, String reason, ArrayList<String> extra, InstallLogger log) {
         StringBuilder msg = new StringBuilder();
-        msg.append("原因：").append(reason).append('\n');
+        msg.append("Reason: ").append(reason).append('\n');
         if (extra != null && !extra.isEmpty()) {
             msg.append('\n');
             for (int i = 0; i < Math.min(6, extra.size()); i++) msg.append(extra.get(i)).append('\n');
@@ -1603,16 +1604,16 @@ public class MainActivity extends Activity {
         AlertDialog.Builder b = new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setMessage(msg.toString())
-                .setNegativeButton("关闭", null);
+                .setNegativeButton("Close", null);
         if (log != null) {
-            b.setPositiveButton("保存日志", (d, w) -> saveLogViaSaf(log.text(), log.fileName()));
+            b.setPositiveButton("Save Log", (d, w) -> saveLogViaSaf(log.text(), log.fileName()));
         }
         AlertDialog dlg = b.create();
         dlg.show();
         if (dlg.getWindow() != null) dlg.getWindow().setBackgroundDrawable(rounded(P.surfaceContainerHigh, 28));
     }
 
-    // ---------------- 进度对话框 ----------------
+    // ---------------- Progress Dialog ----------------
 
     private AlertDialog progressDialog(String title, boolean horizontal) {
         ProgressBar bar = new ProgressBar(this, null,
@@ -1635,12 +1636,12 @@ public class MainActivity extends Activity {
         try {
             LinearLayout box = (LinearLayout) ((ViewGroup) dlg.getWindow().getDecorView())
                     .getChildAt(0);
-            // 简单兜底：忽略，进度文本已在创建时设置
+            // Simple fallback: ignore, progress text is already set on creation
         } catch (Throwable ignored) {
         }
     }
 
-    // ---------------- 工具 ----------------
+    // ---------------- Utilities ----------------
 
     private void toast(String s) {
         ui.post(() -> Toast.makeText(this, s, Toast.LENGTH_LONG).show());

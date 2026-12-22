@@ -8,8 +8,9 @@ import java.io.File;
 import java.io.FileReader;
 
 /**
- * 运行环境识别（2.0 修复 Bug 13/14）。
- * 原则：是否 DSU 与是否有 root 完全独立，绝不能用“没有 su”推断“在 DSU 内”。
+ * Runtime environment detection (fixed Bug 13/14 in v2.0).
+ * Principle: whether running in DSU and whether root is available are completely independent;
+ * never infer "in DSU" from "no su".
  */
 public final class EnvDetector {
 
@@ -20,7 +21,7 @@ public final class EnvDetector {
         return mountInfoLooksLikeDsu();
     }
 
-    /** 兼容 "1" / "true" / "yes" / "on" 等布尔属性写法。 */
+    /** Supports "1" / "true" / "yes" / "on" boolean property values. */
     private static boolean isTrueProp(String name) {
         String v = getprop(name);
         if (v == null) return false;
@@ -88,7 +89,7 @@ public final class EnvDetector {
         }
     }
 
-    /** 系统显示名（HyperOS / ColorOS / LineageOS / MikuUI / Android）。 */
+    /** OS display name (HyperOS / ColorOS / LineageOS / MikuUI / Android). */
     public static String systemDisplayName(Context c) {
         String hyper = getprop("ro.mi.os.version.name");
         if (!hyper.isEmpty()) {
@@ -113,21 +114,21 @@ public final class EnvDetector {
         return "Android " + Build.VERSION.RELEASE;
     }
 
-    /** 主系统名称：统一显示系统名（不再用设备型号）。 */
+    /** Primary OS name: always shows the OS name (instead of device model). */
     public static String mainSystemName(Context c) {
         return systemDisplayName(c);
     }
 
-    /** 当前运行系统名（用于标题栏副标题）。 */
+    /** Currently running OS label (used for toolbar subtitle). */
     public static String runningSystemLabel(Context c, String activeSlot) {
         if (isDsu()) {
             return activeSlot == null || activeSlot.isEmpty()
-                    ? "DSU（运行中）" : "DSU · " + activeSlot;
+                    ? "DSU (Running)" : "DSU · " + activeSlot;
         }
         return mainSystemName(c);
     }
 
-    /** 粗略检测 Shizuku / ADB 环境（实验性无 Root 模式提示用）。 */
+    /** Rough check for Shizuku / ADB environment (for experimental rootless mode hints). */
     public static boolean hasShizuku(Context c) {
         try {
             c.getPackageManager().getPackageInfo("moe.shizuku.privileged.api", 0);

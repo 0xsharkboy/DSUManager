@@ -1,97 +1,91 @@
 ﻿# DSU Manager
 
-> 在 Android 上管理 DSU（Dynamic System Updates，动态系统更新）多槽的 Material 3 工具。
-> 支持 Root（KernelSU / Magisk / APatch）与 **Shizuku 免 Root 原生安装**，无需电脑。
+> A Material 3 tool for managing multiple DSU (Dynamic System Updates) slots on Android.
+> Supports Root (KernelSU / Magisk / APatch) and **rootless native installation via Shizuku**, no PC required.
 
 ![GitHub release](https://img.shields.io/github/v/release/XZY-01/DSUManager)
-![平台](https://img.shields.io/badge/Android-11%20~%2017-3ddc84)
-![语言](https://img.shields.io/badge/Java-11-orange)
-![界面](https://img.shields.io/badge/Material%203-Monet-6750A4)
-![许可](https://img.shields.io/badge/License-MIT-blue)
+![Platform](https://img.shields.io/badge/Android-11%20~%2017-3ddc84)
+![Language](https://img.shields.io/badge/Java-11-orange)
+![UI](https://img.shields.io/badge/Material%203-Monet-6750A4)
+![License](https://img.shields.io/badge/License-MIT-blue)
 
-## 简介
+## Overview
 
-**DSU Manager** 是一个面向 DSU（动态系统更新）的 Android 应用：把 GSI / ROM 安装到独立的
-`dsu` 槽中，重启即可体验，失败也能随时回到主系统，不会改动只读分区。
+**DSU Manager** is an Android app for DSU (Dynamic System Updates): install GSI / ROM images into isolated `dsu` slots, reboot to try them out, and return to your primary OS at any time if anything fails—without modifying read-only partitions.
 
-它最初只因 Redmi K70 Pro 的 HyperOS 上 DSU 体验糟糕而写：系统只允许一个槽、安装入口难用、
-看不到日志。现在它支持多槽管理、完整的镜像/压缩包识别、安装日志导出，以及在**没有 Root**时
-通过 Shizuku 调起系统 DSU 安装器完成安装。
+It was originally created to fix the poor DSU experience on Redmi K70 Pro running HyperOS, where the system only allowed a single slot, the installation entry point was inconvenient, and logs were invisible. Today it supports multi-slot management, comprehensive image/archive detection, install log export, and **rootless** installation by invoking the system DSU installer via Shizuku.
 
-- 测试设备：**Redmi K70 Pro（manet / 23117RK66C）**，HyperOS 3.0（Android 16），KernelSU
-- 理论支持 Android 11 ~ 17（minSdk 30 / targetSdk 36）
-- 纯 Java + 原生 Android View（无 AndroidX / Compose），单 APK 约 360 KB
+- Tested device: **Redmi K70 Pro (manet / 23117RK66C)**, HyperOS 3.0 (Android 16), KernelSU
+- Theoretically supports Android 11 ~ 17 (`minSdk 30` / `targetSdk 36`)
+- Pure Java + native Android Views (no AndroidX / Compose), single APK ~360 KB
 
-## 界面
+## Screenshots
 
-| 主界面（Root） | 主界面（Shizuku 免 Root） |
+| Main Screen (Root) | Main Screen (Shizuku Rootless) |
 |---|---|
 | <img src="docs/screenshots/main-root.jpg" width="420"> | <img src="docs/screenshots/main-shizuku.jpg" width="420"> |
 
-| 软件安装 | 原生安装 |
+| Software Install | Native Install |
 |---|---|
 | <img src="docs/screenshots/install-success.jpg" width="420"> | <img src="docs/screenshots/native-install.jpg" width="420"> |
 
-| 设置 | 更改主题色 |
+| Settings | Theme Color Picker |
 |---|---|
 | <img src="docs/screenshots/settings.jpg" width="420"> | <img src="docs/screenshots/theme-color.jpg" width="420"> |
 
-## 功能特性
+## Features
 
-### 安装
-- **格式识别**：`system.img`、`super.img`、`zip`、`tar`、`gzip`、Android sparse；`zst` / `xz` 需系统自带命令
-- **多分区安装**：`super.img` 自动拆分并逐分区写入；支持已拆分好的整包 ROM 文件夹
-- **两种安装域**
-  - **软件安装**：`gsi_tool` 分段管道写入，兼容性好，**需要 Root**
-  - **原生安装**：DSU Sideloader 方式——本地压缩为 `.img.gz`，再调起系统
-    `com.android.dynsystem` 完成安装；**无 Root 时只需 Shizuku 授权**
-  - ⚠️ **原生安装只能安装单个 system.img（单个 DSU 槽）；需要多 DSU 槽时必须使用 Root 的软件安装**
-- **软件安装失败可回退**：若 KernelSU 下 `gsi_tool` 提交镜像被 SELinux 拒绝，单个 `system.img` 可在失败弹窗中一键「改用原生安装」重试
-- **原生安装自动清理**：调起系统 DSU 后轮询安装状态，安装完成自动删除 `Download/DSUManager/` 下的临时 `.img.gz`
-- **完整日志**：安装过程实时日志；成功/失败弹窗带原因；日志只在点“保存日志”时通过 SAF 导出，
-  不会自动写入应用目录
-- **安装细节开关**：可关闭实时日志显示
+### Installation
+- **Format detection**: `system.img`, `super.img`, `zip`, `tar`, `gzip`, Android sparse; `zst` / `xz` require system binaries
+- **Multi-partition installation**: Automatically splits `super.img` and flashes partition by partition; supports pre-extracted full ROM folders
+- **Two installation modes**
+  - **Software Install**: Piped segmented writing via `gsi_tool`, high compatibility, **requires Root**
+  - **Native Install**: DSU Sideloader method — compresses locally to `.img.gz`, then invokes the system's `com.android.dynsystem` installer; **without Root, only Shizuku authorization is needed**
+  - ⚠️ **Native Install can only install a single `system.img` (single DSU slot); multi-slot DSU requires Root + Software Install**
+- **Fallback on Software Install failure**: If `gsi_tool` image commit is denied by SELinux under KernelSU, a single `system.img` can be retried in one tap via "Switch to Native Install" in the failure dialog
+- **Auto-cleanup for Native Install**: Polls install status after launching system DSU and automatically deletes temporary `.img.gz` files under `Download/DSUManager/` when done
+- **Complete logs**: Real-time install logs; success/failure dialogs with detailed reasons; logs are only exported via SAF when tapping "Save Log" and are never written automatically to the app directory
+- **Install details toggle**: Option to hide real-time install logs
 
-### 槽位管理
-- 多槽列表、占用空间/分区数/状态、system ✓ / userdata ✓ 标识
-- 启动一次（单次启动）、每次启动（sticky）、禁用、删除
-- 上移/下移排序、重命名、调整 userdata 大小（会重建 userdata）
-- 刷新失败自动提示原因（权限 / SELinux / 空间不足 / gsi_tool 缺失等）
+### Slot Management
+- Multi-slot list, space usage / partition count / status, `system ✓` / `userdata ✓` badges
+- Boot once (one-shot), Boot always (sticky), Disable, Delete
+- Move up/down ordering, rename, resize userdata (recreates userdata)
+- Automatic error diagnosis on refresh failure (permissions / SELinux / insufficient space / missing `gsi_tool`, etc.)
 
-### 界面与体验
-- Material 3 风格；Monet 动态取色 + 8 种预设主题色 + 自定义色
-- 当前系统显示 **系统名**（HyperOS / ColorOS / LineageOS / MikuUI / Android）而不是设备名
-- 设置页槽位管理使用缓存秒开；整行点击即切换开关
-- 更新日志内置在「关于」页
+### UI & Experience
+- Material 3 design; Monet dynamic colors + 8 preset theme colors + custom hex color
+- Displays the **OS name** (HyperOS / ColorOS / LineageOS / MikuUI / Android) instead of the device model
+- Instant Settings slot management via cache; tap anywhere on a toggle row to switch
+- Built-in changelog in the "About" page
 
-### 环境与权限
-- Root 模式：KernelSU / Magisk / APatch
-- 无 Root 模式（实验）：通过 **Shizuku SDK** 只读读取槽位；把安装域切到「原生安装」后
-  可通过 Shizuku 调起系统 DSU 安装器（Shizuku 需已启动并授权）
-- 自动识别是否运行在 DSU 中，单独判断主系统状态，避免误判
+### Environment & Permissions
+- Root mode: KernelSU / Magisk / APatch
+- Rootless mode (experimental): Read-only slot inspection via **Shizuku SDK**; switching install mode to "Native Install" allows invoking the system DSU installer via Shizuku (Shizuku must be running and authorized)
+- Automatically detects whether the app is running inside a DSU environment and evaluates the primary OS status separately to avoid false positives
 
-## 安装与使用
+## Installation & Usage
 
-### 下载
-- 最新版本：见 [发布](https://github.com/XZY-01/DSUManager/releases/latest)
-- 历史版本：`apk/` 目录内含从 v1.0 到当前版本的全部 APK（也可在 [发布](https://github.com/XZY-01/DSUManager/releases) 中下载）
-- 123盘（不常更新）：https://4000162266.share.123pan.cn/123pan/46pUMh-Mps6v?pwd=9rDr#
+### Download
+- Latest version: see [Releases](https://github.com/XZY-01/DSUManager/releases/latest)
+- Historical versions: `apk/` contains every APK from v1.0 to the current release (also available on [Releases](https://github.com/XZY-01/DSUManager/releases))
+- 123Pan mirror (infrequently updated): https://4000162266.share.123pan.cn/123pan/46pUMh-Mps6v?pwd=9rDr#
 
-### 要求
-- Android 11+，设备支持 DSU（动态分区）
-- Root（推荐，功能完整；**多 DSU 槽、super/整包、启停/删除槽都必须 Root**）
-  或 [Shizuku](https://shizuku.rikka.app/)（免 Root：只读查看槽位 + 原生安装单个 system.img）
-- 解锁 Bootloader（DSU 的常规要求）
+### Requirements
+- Android 11+ device with DSU (Dynamic Partitions) support
+- Root (recommended for full functionality; **multi-DSU slots, super/full ROM, enable/disable/delete slots all require Root**)
+  or [Shizuku](https://shizuku.rikka.app/) (rootless: read-only slot inspection + native install of a single `system.img`)
+- Unlocked Bootloader (standard DSU requirement)
 
-### 快速开始
-1. 打开应用并授予 Root 或 Shizuku 权限；
-2. 点右下角 `＋` 选择镜像/压缩包/文件夹；
-3. 设置槽名与 userdata 大小；
-4. 点“开始安装”。软件安装需要 Root；原生安装会在无 Root 时自动使用 Shizuku；
-5. 安装完成后可「启动一次」或「每次启动」，重启进入 DSU；
-6. 安装日志可在结果弹窗里点“保存日志”通过 SAF 导出到任意位置。
+### Quick Start
+1. Open the app and grant Root or Shizuku permission;
+2. Tap the `+` button in the bottom-right corner to select an image / archive / folder;
+3. Set the slot name and userdata size;
+4. Tap "Start Install". Software Install requires Root; Native Install automatically uses Shizuku when Root is unavailable;
+5. After installation finishes, choose "Boot Once" or "Boot Always" and reboot into DSU;
+6. Export installation logs to any location via SAF by tapping "Save Log" in the result dialog.
 
-### 原生安装（DSU Sideloader 方式）原理
+### How Native Install (DSU Sideloader Method) Works
 ```
 system.img --gzip--> /sdcard/Download/DSUManager/<name>.img.gz
 sh -c 'am start-activity -n com.android.dynsystem/com.android.dynsystem.VerificationActivity \
@@ -99,78 +93,74 @@ sh -c 'am start-activity -n com.android.dynsystem/com.android.dynsystem.Verifica
   -d file:///sdcard/Download/DSUManager/<name>.img.gz \
   --el KEY_USERDATA_SIZE <bytes> --el KEY_SYSTEM_SIZE <bytes>'
 ```
-实际写入由系统 `com.android.dynsystem` 完成，因此 shell 身份（Shizuku）即可，无需 Root。
-安装完成后会自动删除 `Download/DSUManager/` 下的临时 `.img.gz` 压缩包。
-思路与 [DSU Sideloader](https://github.com/VegaBobo/DSU-Sideloader) 一致。
+The actual flashing is performed by the system's `com.android.dynsystem`, so shell privileges (Shizuku) are sufficient without Root.
+Temporary `.img.gz` archives under `Download/DSUManager/` are automatically deleted once installation completes.
+This follows the same approach as [DSU Sideloader](https://github.com/VegaBobo/DSU-Sideloader).
 
-> ⚠️ **限制**：原生安装一次只能安装一个 `system.img`，对应单个 DSU 槽，且槽名固定为系统分配的 `dsu`。
-> 如果你需要安装/管理**多个 DSU 槽**（或整包 ROM、super.img 多分区），必须使用 **Root + 软件安装**。
+> ⚠️ **Limitation**: Native Install can only install one `system.img` at a time into a single DSU slot, with the slot name fixed to the system-assigned `dsu`.
+> If you need to install/manage **multiple DSU slots** (or full ROM packages / multi-partition `super.img`), you must use **Root + Software Install**.
 
-## 支持的格式
+## Supported Formats
 
-| 格式 | 说明 |
+| Format | Description |
 |---|---|
-| `system.img` | 单系统镜像（原生安装 / 软件安装均支持） |
-| `super.img` | 自动按 LP 元数据拆分为多分区安装（仅软件安装） |
-| `.zip` / `.tar` | 自动查找其中的 `system.img` / `super.img` / 分区镜像 |
-| `.gz` | 解压后按上面规则识别 |
-| Android sparse | 自动转换为 raw |
-| `.zst` / `.xz` | 需要设备上存在 `zstd` / `xz` 命令，否则提示不支持（仅软件安装） |
+| `system.img` | Single system image (supported by both Native Install and Software Install) |
+| `super.img` | Automatically split by LP metadata for multi-partition install (Software Install only) |
+| `.zip` / `.tar` | Automatically locates `system.img` / `super.img` / partition images inside |
+| `.gz` | Decompressed and detected using the rules above |
+| Android sparse | Automatically converted to raw |
+| `.zst` / `.xz` | Requires `zstd` / `xz` binary on the device; otherwise reported as unsupported (Software Install only) |
 
-## 编译
+## Building
 
-本项目**不使用 Gradle**，用 Android SDK 的 `aapt2` + `javac` + `d8` + `zipalign` + `apksigner`
-手动构建。详细步骤见 **[docs/BUILDING.md](docs/BUILDING.md)**。
+This project **does not use Gradle**; it is built manually using Android SDK tools (`aapt2` + `javac` + `d8` + `zipalign` + `apksigner`). See **[docs/BUILDING.md](docs/BUILDING.md)** for full instructions.
 
 ```powershell
 cd app
 powershell -ExecutionPolicy Bypass -File .\build_apk.ps1
 ```
 
-输出到 `apk/DSUManager-v<版本>.apk`。
+Outputs to `apk/DSUManager-v<version>.apk`.
 
-## 目录结构
+## Directory Structure
 
 ```
 DSUManager/
-├── app/                  # 源码（Java + res + Shizuku jars + 构建脚本）
+├── app/                  # Source code (Java + res + Shizuku jars + build script)
 │   ├── src/com/dsh/dsumanager/
 │   ├── res/
 │   ├── libs/             # Shizuku SDK 12.2.0 (api / provider / aidl / shared)
 │   ├── AndroidManifest.xml
 │   └── build_apk.ps1
-├── apk/                  # 所有历史版本 APK
-├── docs/                 # 编译说明 + 截图
+├── apk/                  # All historical release APKs
+├── docs/                 # Build instructions + screenshots
 ├── README.md
 ├── CHANGELOG.md
 └── LICENSE
 ```
 
-## 版本
+## Version
 
-当前版本 **v2.9**。完整版本历史见 **[CHANGELOG.md](CHANGELOG.md)**，每个版本的 APK 都在
-`apk/` 与 Releases 中提供。
+Current version: **v2.9**. See **[CHANGELOG.md](CHANGELOG.md)** for full release history. APKs for every version are available in `apk/` and Releases.
 
-## 致谢
+## Credits
 
-- [Shizuku](https://github.com/RikkaApps/Shizuku)（RikkaApps）— 免 Root shell 能力
-- [DSU Sideloader](https://github.com/VegaBobo/DSU-Sideloader) — 原生安装（VerificationActivity）思路
-- KernelSU / Magisk / APatch — Root 方案
-- 测试与反馈：酷安社区
+- [Shizuku](https://github.com/RikkaApps/Shizuku) (RikkaApps) — Rootless shell execution
+- [DSU Sideloader](https://github.com/VegaBobo/DSU-Sideloader) — Native install (`VerificationActivity`) approach
+- KernelSU / Magisk / APatch — Root solutions
+- Testing & feedback: CoolApk community
 
-## 免责声明
+## Disclaimer
 
-- DSU 安装不会修改只读分区，安装失败/不兼容时重启即可回到主系统；但 **userdata 与槽内数据
-  可能因操作丢失**，重要数据请自行备份。
-- 本项目按现状提供，作者不对刷机、数据丢失或设备损坏负责；请在理解风险后使用。
-- 请使用你拥有合法授权的系统镜像。
+- DSU installation does not modify read-only partitions; if installation fails or is incompatible, simply reboot to return to the primary OS. However, **userdata and slot data may be lost during operations**—please back up important data yourself.
+- This project is provided "as is". The authors are not responsible for bricking, data loss, or device damage; use at your own risk.
+- Please only use system images that you are legally authorized to use.
 
-## 开发者
+## Developers
 
-- **XZY** — [酷安主页](https://www.coolapk.com/u/28096321)
-- **大肥鱼** — [DeepSeek](https://www.deepseek.com/)
+- **XZY** — [CoolApk Profile](https://www.coolapk.com/u/28096321)
+- **DaFeiYu** — [DeepSeek](https://www.deepseek.com/)
 
 ## License
 
-[MIT](LICENSE)。第三方组件（Shizuku SDK）遵循其 Apache-2.0 许可，见 [THIRD_PARTY.md](THIRD_PARTY.md)。
-
+[MIT](LICENSE). Third-party components (Shizuku SDK) are licensed under Apache-2.0; see [THIRD_PARTY.md](THIRD_PARTY.md).

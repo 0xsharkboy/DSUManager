@@ -1,10 +1,10 @@
 #!/system/bin/sh
-# 开机完成后：恢复 CE 面容数据（需要用户解锁后 CE 存储可用），并刷新模板备份。
+# After boot completes: restore CE face data (requires CE storage after user unlock) and refresh template backup.
 BK=/data/adb/dsu_bio_guard/backup
 
 [ -f "$BK/.complete" ] || exit 0
 
-# 面容 CE 数据
+# Face CE data
 if [ -d "$BK/facedata_ce" ] && [ -n "$(ls -A "$BK/facedata_ce" 2>/dev/null)" ]; then
     if [ ! -d /data/vendor_ce/0/facedata ] || [ -z "$(ls -A /data/vendor_ce/0/facedata 2>/dev/null)" ]; then
         rm -rf /data/vendor_ce/0/facedata
@@ -14,14 +14,14 @@ if [ -d "$BK/facedata_ce" ] && [ -n "$(ls -A "$BK/facedata_ce" 2>/dev/null)" ]; 
     fi
 fi
 
-# 设置文件
+# Settings files
 for f in "$BK"/settings_fingerprint_*.xml "$BK"/settings_face_*.xml; do
     [ -f "$f" ] || continue
     dst="/data/system/users/0/$(basename "$f")"
     [ -f "$dst" ] || cp -a "$f" "$dst" 2>/dev/null
 done
 
-# 用户重新录入后（模板比备份新），刷新模板备份；persist 校准备份保持安装时状态
+# Refresh template backup if user re-enrolled (template newer than backup); keep persist calibration from install time
 if [ -f /data/vendor_de/0/fpdata/finger_0_0.so ] && [ /data/vendor_de/0/fpdata/finger_0_0.so -nt "$BK/fpdata/finger_0_0.so" ]; then
     cp -a /data/vendor_de/0/fpdata/. "$BK/fpdata/" 2>/dev/null
 fi

@@ -1,6 +1,6 @@
 #!/system/bin/sh
-# 备份主系统指纹 / 面容模板、设置与 persist 校准。
-# 用法：BK=/data/adb/dsu_bio_guard/backup sh backup.sh
+# Back up primary OS fingerprint / face templates, settings, and persist calibration.
+# Usage: BK=/data/adb/dsu_bio_guard/backup sh backup.sh
 BK="${BK:-/data/adb/dsu_bio_guard/backup}"
 
 rm -rf "$BK"

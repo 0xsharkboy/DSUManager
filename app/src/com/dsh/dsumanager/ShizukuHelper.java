@@ -14,7 +14,7 @@ import moe.shizuku.server.IRemoteProcess;
 import moe.shizuku.server.IShizukuService;
 import rikka.shizuku.Shizuku;
 
-/** Shizuku SDK 封装：无 Root 时通过 Shizuku 执行 shell（只读/受限）。 */
+/** Shizuku SDK wrapper: executes shell commands via Shizuku when Root is unavailable (read-only/restricted). */
 public final class ShizukuHelper {
 
     private static final ExecutorService EXEC = Executors.newCachedThreadPool();
@@ -63,16 +63,16 @@ public final class ShizukuHelper {
         }
     }
 
-    /** 通过 IShizukuService.newProcess 执行 shell（兼容 Shizuku 13.x 服务端）。 */
+    /** Execute shell via IShizukuService.newProcess (compatible with Shizuku 13.x server). */
     public static RootShell.Result exec(String cmd, int timeoutSec) {
         final StringBuilder sb = new StringBuilder();
         IRemoteProcess rp = null;
         try {
             IShizukuService service = IShizukuService.Stub.asInterface(Shizuku.getBinder());
-            if (service == null) return new RootShell.Result(-1, "Shizuku 未连接");
+            if (service == null) return new RootShell.Result(-1, "Shizuku not connected");
             String shell = "/system/bin/sh";
             rp = service.newProcess(new String[]{shell, "-c", cmd + " 2>&1"}, null, null);
-            if (rp == null) return new RootShell.Result(-1, "Shizuku 无法创建进程");
+            if (rp == null) return new RootShell.Result(-1, "Shizuku failed to create process");
 
             ParcelFileDescriptor pfd = rp.getInputStream();
             if (pfd != null) {
@@ -87,7 +87,7 @@ public final class ShizukuHelper {
                 boolean finished = rp.waitForTimeout(Math.max(1, timeoutSec) * 1000L, null);
                 if (!finished) {
                     try { rp.destroy(); } catch (Throwable ignored) { }
-                    return new RootShell.Result(-2, "Shizuku 执行超时\n" + sb);
+                    return new RootShell.Result(-2, "Shizuku execution timed out\n" + sb);
                 }
                 code = rp.exitValue();
             } catch (Throwable t) {
@@ -98,7 +98,7 @@ public final class ShizukuHelper {
             if (rp != null) {
                 try { rp.destroy(); } catch (Throwable ignored) { }
             }
-            return new RootShell.Result(-3, "Shizuku 执行失败：" + t.getMessage() + "\n" + sb);
+            return new RootShell.Result(-3, "Shizuku execution failed: " + t.getMessage() + "\n" + sb);
         }
     }
 

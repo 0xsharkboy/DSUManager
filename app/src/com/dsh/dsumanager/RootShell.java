@@ -6,7 +6,7 @@ import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 通过 su 执行命令（主系统 KSU），或直接执行（DSU 内的只读兜底）。 */
+/** Executes commands via su (primary OS KernelSU) or directly (read-only fallback inside DSU). */
 public final class RootShell {
 
     public static final class Result {
@@ -47,9 +47,9 @@ public final class RootShell {
     }
 
     /**
-     * 执行 su 命令，并把数据通过 stdin 管道喂给它。
-     * 关键点：gsi_tool install 需要从 stdin 读镜像；用管道传数据，
-     * 避免 gsid 读 app 私有目录里的文件被 SELinux 拒绝（EPERM）。
+     * Runs an su command and feeds data to it via stdin pipe.
+     * Key detail: gsi_tool install reads the image from stdin; piping data avoids SELinux
+     * denial (EPERM) when gsid tries to read files in the app's private directory.
      */
     public static Result runRootWithStream(String cmd, java.io.InputStream data, long total,
                                            int timeoutSec, StreamListener listener) {
@@ -83,7 +83,7 @@ public final class RootShell {
                     if (!p.isAlive()) break;
                 }
             } catch (java.io.IOException io) {
-                // gsi_tool 提前退出（例如参数错误）时管道会断开，这里保留输出用于报错
+                // Pipe breaks if gsi_tool exits early (e.g., invalid arguments); keep output for error reporting
             } finally {
                 try { os.close(); } catch (Exception ignored) { }
             }
@@ -109,7 +109,7 @@ public final class RootShell {
         void onLine(String line);
     }
 
-    /** 执行 su 命令并逐行回调输出（备份/恢复进度用）。 */
+    /** Runs an su command and invokes callback for each output line (for backup/restore progress). */
     public static Result runRootLines(String cmd, int timeoutSec, LineListener listener) {
         String su = findSu();
         if (su == null) return new Result(-1, "no su binary");
@@ -143,7 +143,7 @@ public final class RootShell {
         }
     }
 
-    /** 通过 Shizuku 执行 shell（无 Root 模式）。 */
+    /** Runs a shell command via Shizuku (rootless mode). */
     public static Result runShizuku(String cmd, int timeoutSec) {
         return ShizukuHelper.exec(cmd, timeoutSec);
     }

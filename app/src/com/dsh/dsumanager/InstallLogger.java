@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.Locale;
 
-/** 安装日志：仅保存在内存中，安装结束由用户手动通过 SAF 导出，不自动写入应用目录。 */
+/** Install logger: kept in memory only, exported manually by the user via SAF after install; never auto-written to app dir. */
 public final class InstallLogger {
 
     private final ArrayList<String> lines = new ArrayList<>();

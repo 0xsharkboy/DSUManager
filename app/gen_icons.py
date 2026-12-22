@@ -9,14 +9,14 @@ im = Image.open(SRC).convert("RGBA")
 bg = im.getpixel((60, 262))[:3]
 print("source", im.size, "bg", bg)
 
-# 传统图标（mipmap）
+# Legacy icons (mipmap)
 legacy = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
 for dpi, size in legacy.items():
     d = os.path.join(RES, "mipmap-" + dpi)
     os.makedirs(d, exist_ok=True)
     im.resize((size, size), Image.LANCZOS).save(os.path.join(d, "ic_launcher.png"))
 
-# 自适应图标前景（透明背景，图形按 66% 居中）
+# Adaptive icon foreground (transparent background, graphic centered at 66%)
 fg_sizes = {"mdpi": 108, "hdpi": 162, "xhdpi": 216, "xxhdpi": 324, "xxxhdpi": 432}
 for dpi, size in fg_sizes.items():
     d = os.path.join(RES, "mipmap-" + dpi)
@@ -28,7 +28,7 @@ for dpi, size in fg_sizes.items():
     canvas.paste(scaled, (off, off), scaled)
     canvas.save(os.path.join(d, "ic_launcher_foreground.png"))
 
-# 自适应图标 xml
+# Adaptive icon xml
 d = os.path.join(RES, "mipmap-anydpi-v26")
 os.makedirs(d, exist_ok=True)
 with open(os.path.join(d, "ic_launcher.xml"), "w", encoding="utf-8", newline="\n") as f:
@@ -38,7 +38,7 @@ with open(os.path.join(d, "ic_launcher.xml"), "w", encoding="utf-8", newline="\n
             '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n'
             '</adaptive-icon>\n')
 
-# 背景色
+# Background color
 vd = os.path.join(RES, "values")
 os.makedirs(vd, exist_ok=True)
 with open(os.path.join(vd, "colors.xml"), "w", encoding="utf-8", newline="\n") as f:

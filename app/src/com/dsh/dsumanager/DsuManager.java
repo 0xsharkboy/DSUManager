@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** DSU 槽的查询与操作（底层用 gsi_tool，需要 root）。 */
+/** DSU slot queries and operations (uses gsi_tool under the hood; requires root). */
 public final class DsuManager {
 
     public static final class Slot {
@@ -45,7 +45,7 @@ public final class DsuManager {
         return parseFrom(RootShell.runRoot(SCRIPT, 90));
     }
 
-    /** 无 Root：通过 Shizuku 执行同一脚本解析状态。 */
+    /** Rootless: run the same script via Shizuku to parse slot state. */
     public static State loadViaShizuku() {
         return parseFrom(RootShell.runShizuku(SCRIPT, 90));
     }
@@ -133,7 +133,7 @@ public final class DsuManager {
             s.totalKB = kb == null ? 0 : kb;
             s.active = s.name.equals(st.activeSlot);
         }
-        // active 可能指向已被删除的槽，避免界面显示不存在的活动槽
+        // active may point to a deleted slot; avoid displaying a non-existent active slot in the UI
         if (!st.activeSlot.isEmpty()) {
             boolean found = false;
             for (Slot s : st.slots) {
@@ -146,7 +146,7 @@ public final class DsuManager {
         return st;
     }
 
-    // 最近一次成功的加载结果：界面先用缓存秒开，再后台刷新
+    // Most recent successful load result: UI opens instantly with cache, then refreshes in background
     private static State cached;
 
     public static State getCached() {
@@ -170,7 +170,7 @@ public final class DsuManager {
         return RootShell.runRoot("gsi_tool enable -d " + slot, 120);
     }
 
-    /** 启用槽位；gsi_tool 不可用时直接写 /metadata（DSU 内切换槽位用）。 */
+    /** Enable slot; falls back to writing /metadata directly if gsi_tool is unavailable (for switching slots inside DSU). */
     public static RootShell.Result enableOnceFallback(String slot) {
         RootShell.Result r = enableOnce(slot);
         if (r != null && r.ok()) return r;
@@ -199,7 +199,7 @@ public final class DsuManager {
     }
 
     public static RootShell.Result install(String slot, String imagePath, long gsiSize, long userdataSize) {
-        // 兼容旧调用：仅用于已有可读文件（不推荐，会走文件重定向）
+        // Legacy compatibility: only for existing readable files (not recommended, uses file redirection)
         String cmd = "gsi_tool install --install-dir=/data/gsi/dsu/" + slot
                 + " --gsi-size=" + gsiSize
                 + " --userdata-size=" + userdataSize
@@ -213,9 +213,9 @@ public final class DsuManager {
     };
 
     /**
-     * 多分区 DSU 安装：把整包 ROM 的各个逻辑分区（system/vendor/product/...）装进同一个槽。
-     * 原理：AOSP TransformFstabForDsu 会把 <名字>_gsi 映射到对应分区（system_gsi→system 等）。
-     * 每个分区单独调一次 gsi_tool install --partition-name。
+     * Multi-partition DSU install: installs each logical partition (system/vendor/product/...) of a full ROM into the same slot.
+     * Mechanism: AOSP TransformFstabForDsu maps <name>_gsi to the corresponding partition (system_gsi -> system, etc.).
+     * Invokes gsi_tool install --partition-name once per partition.
      */
     public static RootShell.Result installPartitionStream(String slot, String partition,
                                                           java.io.InputStream in, long gsiSize,
@@ -248,7 +248,7 @@ public final class DsuManager {
         return RootShell.runRoot("gsi_tool cancel 2>/dev/null; echo CANCEL_DONE", 120);
     }
 
-    /** 读取某个槽的镜像占用：{system 字节, userdata 字节, 其他字节}。 */
+    /** Read image storage usage of a slot: {system bytes, userdata bytes, other bytes}. */
     public static long[] slotUsage(String slot) {
         String cmd = "D=/data/gsi/dsu/" + slot + "; "
                 + "for f in \"$D\"/*; do n=$(basename \"$f\"); s=$(stat -c %s \"$f\" 2>/dev/null); "
@@ -268,10 +268,10 @@ public final class DsuManager {
     }
 
     /**
-     * 调整已有槽的 userdata 大小（会清空该 DSU 的全部用户数据）。
-     * 原理：把旧的 system 镜像复制到 /data/local/tmp，然后用 gsi_tool 走"安装 system"流程：
-     * gsid 会先用新大小重建 userdata（不写入内容，保持稀疏），再用旧 system 内容重建 system。
-     * vendor/product 等其他分区不动。
+     * Resize userdata of an existing slot (wipes all user data in that DSU slot).
+     * Mechanism: copies the existing system image to /data/local/tmp, then runs gsi_tool's system install flow:
+     * gsid recreates userdata with the new size (sparse, no content written) and restores the old system content.
+     * Other partitions such as vendor/product remain untouched.
      */
     public static RootShell.Result resizeUserdata(String slot, long newUserdataSize) {
         String cmd =
@@ -289,12 +289,12 @@ public final class DsuManager {
     }
 
     /**
-     * 安装：app 把镜像流喂给 root 的 `cat > 临时文件`，再让 root 用
-     * `cat 临时文件 | gsi_tool install` 安装。
-     * 这样管道由 root 创建，gsid 读取时不会被 SELinux 拒绝（app 创建的管道会被拒绝）。
-     * 保护：
-     *  1) 目标槽已完整安装时拒绝，避免 gsid openInstall 删掉旧槽的 complete；
-     *  2) 失败时 gsi_tool cancel + 清理不完整槽，避免之后所有安装都报 error code 1。
+     * Install: the app feeds the image stream to root's `cat > temp_file`, then root runs
+     * `cat temp_file | gsi_tool install`.
+     * Because the pipe is created by root, gsid can read it without SELinux denial (app-created pipes are denied).
+     * Protections:
+     *  1) Rejects if target slot is already completely installed, preventing gsid openInstall from deleting old slot's complete marker;
+     *  2) On failure, runs gsi_tool cancel + cleans up the incomplete slot to avoid subsequent installs failing with error code 1.
      */
     public static RootShell.Result installStream(String slot, java.io.InputStream in,
                                                  long gsiSize, long userdataSize,
@@ -325,11 +325,11 @@ public final class DsuManager {
     }
 
     /**
-     * 重命名 DSU 槽：
-     * 1) 移动 /data/gsi/dsu/OLD -> NEW
-     * 2) 移动 /metadata/gsi/dsu/OLD -> NEW
-     * 3) 更新 install_dir / metadata_encryption_dir 中的路径
-     * 4) 如果删的是活动槽，更新 active
+     * Rename a DSU slot:
+     * 1) Move /data/gsi/dsu/OLD -> NEW
+     * 2) Move /metadata/gsi/dsu/OLD -> NEW
+     * 3) Update paths inside install_dir / metadata_encryption_dir
+     * 4) Update active if the renamed slot is currently active
      */
     public static RootShell.Result renameSlot(String oldName, String newName) {
         String o = oldName, n = newName;
@@ -348,7 +348,7 @@ public final class DsuManager {
         return RootShell.runRoot(cmd, 120);
     }
 
-    /** 从 DSU 里启动主系统（先禁用 DSU 再重启）；在主系统里则直接重启。 */
+    /** Boot into the primary OS from DSU (disable DSU first, then reboot); directly reboots if already in primary OS. */
     public static RootShell.Result bootMainSystem(boolean inDsu) {
         if (inDsu) {
             return RootShell.runRoot("gsi_tool disable 2>/dev/null; sleep 1; reboot", 120);

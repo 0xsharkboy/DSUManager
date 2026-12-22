@@ -15,7 +15,7 @@ import android.widget.CheckedTextView;
 import android.widget.ListView;
 import android.widget.TextView;
 
-/** 设置页统一的 Material 3 风格弹窗，不改变平台对话框的回调和选择逻辑。 */
+/** Unified Material 3 style dialog for Settings without changing platform dialog callbacks or selection logic. */
 public final class M3Dialog {
 
     public static final class Builder extends AlertDialog.Builder {
@@ -114,7 +114,7 @@ public final class M3Dialog {
         }
     }
 
-    /** 在窗口加入屏幕前确定尺寸与位置，避免显示后重新布局造成跳动。 */
+    /** Set window size and position before attaching to screen to avoid layout jump after showing. */
     private static void configureWindow(AlertDialog dialog) {
         Context c = dialog.getContext();
         Window window = dialog.getWindow();

@@ -12,8 +12,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 
 /**
- * super.img（动态分区镜像）解析、Android sparse 转换、分区流式读取。
- * 只依赖 java.io / java.nio，方便在 PC 上单测。
+ * super.img (dynamic partition image) parser, Android sparse converter, and partition stream reader.
+ * Only depends on java.io / java.nio for easy unit testing on PC.
  */
 public final class SuperImage {
 
@@ -50,7 +50,7 @@ public final class SuperImage {
     public static void copyToRaw(InputStream in, OutputStream out, long sourceSize,
                                  Progress cb) throws IOException {
         byte[] head = new byte[4];
-        if (readFully(in, head, 4) < 4) throw new IOException("镜像为空");
+        if (readFully(in, head, 4) < 4) throw new IOException("Image is empty");
         if (!isSparse(head)) {
             out.write(head);
             long done = 4;
@@ -64,7 +64,7 @@ public final class SuperImage {
             return;
         }
         byte[] rest = new byte[24];
-        if (readFully(in, rest, 24) < 24) throw new IOException("sparse 头不完整");
+        if (readFully(in, rest, 24) < 24) throw new IOException("Incomplete sparse header");
         byte[] hdr = new byte[28];
         System.arraycopy(head, 0, hdr, 0, 4);
         System.arraycopy(rest, 0, hdr, 4, 24);
@@ -74,14 +74,14 @@ public final class SuperImage {
         int blkSize = hb.getInt(12);
         long totalBlks = hb.getInt(16) & 0xFFFFFFFFL;
         long totalChunks = hb.getInt(20) & 0xFFFFFFFFL;
-        if (blkSize <= 0) throw new IOException("sparse blkSize 异常");
+        if (blkSize <= 0) throw new IOException("Invalid sparse blkSize");
         if (fileHdrSize > 28) skipFully(in, fileHdrSize - 28);
 
         byte[] chunkHdr = new byte[12];
         byte[] buf = new byte[1024 * 1024];
         long outBlocks = 0;
         for (long c = 0; c < totalChunks; c++) {
-            if (readFully(in, chunkHdr, 12) < 12) throw new IOException("sparse chunk 不完整");
+            if (readFully(in, chunkHdr, 12) < 12) throw new IOException("Incomplete sparse chunk");
             ByteBuffer cb2 = ByteBuffer.wrap(chunkHdr).order(ByteOrder.LITTLE_ENDIAN);
             int type = cb2.getShort(0) & 0xFFFF;
             long chunkBlocks = cb2.getInt(4) & 0xFFFFFFFFL;
@@ -93,7 +93,7 @@ public final class SuperImage {
                 while (left > 0) {
                     int n = (int) Math.min((long) buf.length, left);
                     int r = in.read(buf, 0, n);
-                    if (r <= 0) throw new IOException("sparse RAW 数据不完整");
+                    if (r <= 0) throw new IOException("Incomplete sparse RAW data");
                     out.write(buf, 0, r);
                     left -= r;
                 }
@@ -129,7 +129,7 @@ public final class SuperImage {
         }
     }
 
-    // ---------------- LP 解析 ----------------
+    // ---------------- LP Parsing ----------------
 
     public static Info parse(File file) {
         Info info = new Info();
@@ -137,14 +137,14 @@ public final class SuperImage {
             long fileLen = f.length();
             info.sourceSize = fileLen;
             if (fileLen < 4096 + 4096) {
-                info.error = "文件太小，不是 super.img";
+                info.error = "File too small to be a super.img";
                 return info;
             }
             f.seek(4096);
             byte[] geom = new byte[52];
             f.readFully(geom);
             if (le32(geom, 0) != GEOM_MAGIC) {
-                info.error = "不是 super.img（geometry magic 不符）";
+                info.error = "Not a super.img (geometry magic mismatch)";
                 return info;
             }
             int maxSize = le32(geom, 40);
@@ -161,7 +161,7 @@ public final class SuperImage {
                 f.readFully(m);
                 if (le32(m, 0) == META_MAGIC) { metaBase = off; break; }
             }
-            if (metaBase < 0) { info.error = "找不到 LP 元数据"; return info; }
+            if (metaBase < 0) { info.error = "LP metadata not found"; return info; }
 
             for (int slot = 0; slot < slotCount; slot++) {
                 long off = metaBase + (long) slot * maxSize;
@@ -235,9 +235,9 @@ public final class SuperImage {
                 }
                 if (!info.partitions.isEmpty()) return info;
             }
-            info.error = "没有解析到分区（可能不是标准 super.img）";
+            info.error = "No partitions parsed (may not be a standard super.img)";
         } catch (Exception e) {
-            info.error = "解析失败：" + e.getMessage();
+            info.error = "Failed to parse: " + e.getMessage();
         }
         return info;
     }

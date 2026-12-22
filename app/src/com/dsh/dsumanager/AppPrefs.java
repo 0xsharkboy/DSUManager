@@ -3,7 +3,7 @@ package com.dsh.dsumanager;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-/** 2.0 应用设置（SharedPreferences 统一入口）。 */
+/** App settings (unified SharedPreferences entry point). */
 public final class AppPrefs {
 
     private static final String NAME = "dsu_prefs";
@@ -12,7 +12,7 @@ public final class AppPrefs {
         return c.getSharedPreferences(NAME, Context.MODE_PRIVATE);
     }
 
-    // 安装细节
+    // Install details
     public static boolean showInstallDetails(Context c) {
         return p(c).getBoolean("install_details", true);
     }
@@ -21,7 +21,7 @@ public final class AppPrefs {
         p(c).edit().putBoolean("install_details", v).apply();
     }
 
-    // 安装域：software / native
+    // Install domain: software / native
     public static String installDomain(Context c) {
         return p(c).getString("install_domain", "software");
     }
@@ -30,7 +30,7 @@ public final class AppPrefs {
         p(c).edit().putString("install_domain", v).apply();
     }
 
-    // 文件选择方式：saf（系统文件选择器）/ mt（MT 管理器）
+    // File picker mode: saf (System File Picker) / mt (MT Manager)
     public static String pickerSource(Context c) {
         return p(c).getString("picker_source", "saf");
     }
@@ -39,7 +39,7 @@ public final class AppPrefs {
         p(c).edit().putString("picker_source", v).apply();
     }
 
-    // 主系统名称：disabled / device
+    // Primary OS name mode: disabled / device
     public static String mainNameMode(Context c) {
         return p(c).getString("main_name_mode", "disabled");
     }
@@ -48,7 +48,7 @@ public final class AppPrefs {
         p(c).edit().putString("main_name_mode", v).apply();
     }
 
-    // 主题：monet 跟随系统；seed 自定义颜色（0=默认）
+    // Theme: monet follows system; seed is custom color (0 = default)
     public static boolean monet(Context c) {
         return p(c).getBoolean("monet", true);
     }
@@ -65,7 +65,7 @@ public final class AppPrefs {
         p(c).edit().putInt("seed_color", color).apply();
     }
 
-    // 槽位排序
+    // Slot ordering
     public static String slotOrder(Context c) {
         return p(c).getString("slot_order", "");
     }
@@ -74,7 +74,7 @@ public final class AppPrefs {
         p(c).edit().putString("slot_order", order).apply();
     }
 
-    // 主系统名称缓存（在 DSU 中读不到主系统属性，用上次主系统记录的名称）
+    // Cached primary OS name (primary OS props are unreadable inside DSU, so reuse the last recorded name)
     public static String mainName(Context c) {
         return p(c).getString("main_name_cache", "");
     }

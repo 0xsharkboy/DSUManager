@@ -7,7 +7,7 @@
         android:maxSdkVersion="32" />
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
 
-    <!-- Android 11+ 包可见性：检测 MT 管理器、定位系统文件选择器（DocumentsUI） -->
+    <!-- Android 11+ package visibility: detect MT Manager and locate system file picker (DocumentsUI) -->
     <queries>
         <package android:name="bin.mt.plus" />
         <package android:name="bin.mt.plus.canary" />

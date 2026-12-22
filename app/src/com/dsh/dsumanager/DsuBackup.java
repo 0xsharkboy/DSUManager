@@ -3,10 +3,10 @@ package com.dsh.dsumanager;
 import java.util.ArrayList;
 
 /**
- * DSU 槽备份 / 恢复（需要 Root，仅在主系统可用）。
+ * DSU slot backup / restore (requires Root, only available in the primary OS).
  *
- * 备份目录：/data/media/0/Download/DSUManager/backups/&lt;槽名&gt;_&lt;时间&gt;/
- * 直接写 /data/media/0 而不是 /sdcard，避免 FUSE 把稀疏文件写实导致体积暴涨。
+ * Backup directory: /data/media/0/Download/DSUManager/backups/&lt;slot&gt;_&lt;time&gt;/
+ * Writes directly to /data/media/0 instead of /sdcard to prevent FUSE from inflating sparse files.
  */
 public final class DsuBackup {
 
@@ -28,9 +28,9 @@ public final class DsuBackup {
 
         public String display() {
             String s = slot.isEmpty() ? name : slot;
-            if (!time.isEmpty()) s += "　·　" + time;
-            s += "　·　" + DsuManager.fmtBytes(kb * 1024);
-            if (!complete) s += "（不完整）";
+            if (!time.isEmpty()) s += " · " + time;
+            s += " · " + DsuManager.fmtBytes(kb * 1024);
+            if (!complete) s += " (Incomplete)";
             return s;
         }
     }

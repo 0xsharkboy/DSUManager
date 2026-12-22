@@ -1,6 +1,6 @@
 #!/system/bin/sh
-# 主系统开机早期（post-fs-data）恢复指纹模板与 persist 校准。
-# 只恢复“缺失 / 空文件”，不会覆盖用户重新录入的新数据。
+# Restore fingerprint templates and persist calibration early in primary OS boot (post-fs-data).
+# Only restores missing or empty files; will not overwrite newly enrolled data.
 BK=/data/adb/dsu_bio_guard/backup
 LOG=/data/adb/dsu_bio_guard/restore.log
 
@@ -43,7 +43,7 @@ if [ "$need_fp" = "1" ]; then
     echo "fingerprint restored $(date)" >> "$LOG"
 fi
 
-# 设置文件丢失时补回
+# Restore missing settings files
 for f in "$BK"/settings_fingerprint_*.xml "$BK"/settings_face_*.xml; do
     [ -f "$f" ] || continue
     dst="/data/system/users/0/$(basename "$f")"

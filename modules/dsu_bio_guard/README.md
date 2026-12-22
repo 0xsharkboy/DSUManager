@@ -1,32 +1,31 @@
-# DSU 生物识别保护（KernelSU 模块）
+# DSU Biometric Guard (KernelSU Module)
 
-用于解决：从澎湃 / 其他 DSU 重启回主系统后，主系统指纹、面容丢失的问题。
+Fixes the issue where primary OS fingerprint and face unlock data are lost after rebooting back from HyperOS / other DSU slots.
 
-## 原理
+## How It Works
 
-DSU 启动时可能改写共享的 persist 指纹校准数据；本模块在主系统开机早期
-（`post-fs-data`，指纹服务启动前）检查并恢复：
+Booting a DSU may overwrite shared `persist` fingerprint calibration data. This module runs early during primary OS boot (`post-fs-data`, before the fingerprint service starts) to check and restore:
 
-- 指纹模板：`/data/vendor_de/0/fpdata`
-- 面容模板：`/data/vendor_ce/0/facedata`、`/data/vendor_de/0/facedata`
-- 设置：`/data/system/users/0/settings_fingerprint_*.xml`、`settings_face_*.xml`
-- persist 校准：`/mnt/vendor/persist/{fingerprint,fpc,goodix,mi_fp}`
+- Fingerprint templates: `/data/vendor_de/0/fpdata`
+- Face templates: `/data/vendor_ce/0/facedata`, `/data/vendor_de/0/facedata`
+- Settings: `/data/system/users/0/settings_fingerprint_*.xml`, `settings_face_*.xml`
+- Persist calibration: `/mnt/vendor/persist/{fingerprint,fpc,goodix,mi_fp}`
 
-备份存放在 `/data/adb/dsu_bio_guard/backup`（主系统 /data，DSU 独立 userdata 不会覆盖）。
+Backups are stored in `/data/adb/dsu_bio_guard/backup` (on the primary OS `/data`, which DSU's separate `userdata` will not overwrite).
 
-## 安装
+## Installation
 
-1. KernelSU / SukiSU 模块页 → 从本地安装 → 选择 `dsu_bio_guard-v1.0.zip`
-2. 重启手机
-3. 安装时已自动备份当前指纹 / 面容；之后进 DSU 再回主系统会自动恢复
+1. KernelSU / SukiSU Modules page → Install from local → select `dsu_bio_guard-v1.0.zip`
+2. Reboot your phone
+3. Current fingerprint / face data are automatically backed up during installation; returning from DSU to the primary OS will restore them automatically
 
-## 刷新备份
+## Refresh Backup
 
-在 KernelSU 模块页点本模块的「操作」按钮，会重新备份当前主系统数据。
-重新录入指纹 / 面容后建议点一次。
+Tap the "Action" button for this module on the KernelSU Modules page to re-back up the current primary OS data.
+Recommended after re-enrolling fingerprints or face unlock.
 
-## 注意
+## Notes
 
-- 只恢复“缺失或空”的模板，不会覆盖你重新录入的新指纹；
-- 如果指纹已经丢失且没有旧备份，需要先重新录入一次，再点「操作」刷新备份；
-- 卸载模块会删除备份目录。
+- Only restores "missing or empty" templates; it will not overwrite newly enrolled fingerprints.
+- If your fingerprints are already lost and you have no prior backup, re-enroll them first, then tap "Action" to refresh the backup.
+- Uninstalling the module deletes the backup directory.

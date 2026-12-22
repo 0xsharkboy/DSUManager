@@ -1,3 +1,3 @@
 #!/system/bin/sh
-# 卸载时清除备份与日志
+# Remove backups and logs on uninstall
 rm -rf /data/adb/dsu_bio_guard

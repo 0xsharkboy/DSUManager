@@ -15,8 +15,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * 安装包格式识别与预处理：
- * super.img / system.img / zip / tar / gz / sparse；zst/xz 尝试调用系统命令。
+ * Package format detection and preprocessing:
+ * super.img / system.img / zip / tar / gz / sparse; zst/xz attempt to invoke system binaries.
  */
 public final class ImageFormatDetector {
 
@@ -27,7 +27,7 @@ public final class ImageFormatDetector {
     public static final int KIND_SINGLE = 1;
     public static final int KIND_SUPER = 2;
     public static final int KIND_FOLDER = 3;
-    public static final int KIND_MULTI = 4;   // zip/tar 里存在多个独立分区镜像
+    public static final int KIND_MULTI = 4;   // multiple standalone partition images inside zip/tar
 
     public static final class PartFile {
         public String name;
@@ -52,7 +52,7 @@ public final class ImageFormatDetector {
             "vendor_dlkm", "system_dlkm", "mi_ext"
     };
 
-    /** 从 zip/tar 条目名识别分区名；无法识别返回 null。super.img 返回 "super"。 */
+    /** Identify partition name from a zip/tar entry name; returns null if unrecognized, "super" for super.img. */
     private static String partitionNameFromEntry(String rawName) {
         if (rawName == null) return null;
         String name = rawName.replace('\\', '/');
@@ -74,17 +74,17 @@ public final class ImageFormatDetector {
         try {
             if (!cacheDir.exists()) cacheDir.mkdirs();
             File src = new File(cacheDir, "src_" + System.currentTimeMillis() + ".bin");
-            log.log("复制安装包到缓存…");
+            log.log("Copying package to cache…");
             copy(in, src, declaredSize);
             File cur = src;
             for (int depth = 0; depth < 4; depth++) {
                 String kind = sniff(cur);
-                log.log("检测格式：" + kind + "（" + DsuManager.fmtBytes(cur.length()) + "）");
+                log.log("Detected format: " + kind + " (" + DsuManager.fmtBytes(cur.length()) + ")");
                 switch (kind) {
                     case "zip": {
                         ArrayList<PartFile> parts = extractArchiveMulti(cur, cacheDir, true, log);
                         if (parts.isEmpty()) {
-                            p.error = "压缩包里没有找到 super.img 或分区镜像（system/vendor/product…）";
+                            p.error = "No super.img or partition images (system/vendor/product…) found in archive";
                             return p;
                         }
                         PartFile superFile = findSuper(parts);
@@ -102,7 +102,7 @@ public final class ImageFormatDetector {
                     case "tar": {
                         ArrayList<PartFile> parts = extractArchiveMulti(cur, cacheDir, false, log);
                         if (parts.isEmpty()) {
-                            p.error = "tar 里没有找到 super.img 或分区镜像（system/vendor/product…）";
+                            p.error = "No super.img or partition images (system/vendor/product…) found in tar";
                             return p;
                         }
                         PartFile superFile = findSuper(parts);
@@ -129,7 +129,7 @@ public final class ImageFormatDetector {
                     case "xz": {
                         File out = externalDecompress(cur, kind, cacheDir, log);
                         if (out == null) {
-                            p.error = "设备缺少 " + kind + " 解压命令，请先在 PC 解压成 .img 再安装";
+                            p.error = "Device lacks " + kind + " decompression binary; please extract to .img on a PC first";
                             return p;
                         }
                         cur = out;
@@ -138,7 +138,7 @@ public final class ImageFormatDetector {
                     case "super": {
                         SuperImage.Info info = SuperImage.parse(cur);
                         if (info.partitions.isEmpty()) {
-                            p.error = "super.img 解析失败：" + info.error;
+                            p.error = "Failed to parse super.img: " + info.error;
                             return p;
                         }
                         p.kind = KIND_SUPER;
@@ -148,7 +148,7 @@ public final class ImageFormatDetector {
                         sortPartitions(p.partitions);
                         for (SuperImage.Partition sp : p.partitions) p.totalBytes += sp.size;
                         p.size = cur.length();
-                        p.label = "super.img（" + p.partitions.size() + " 个分区）";
+                        p.label = "super.img (" + p.partitions.size() + " partitions)";
                         return p;
                     }
                     case "ext4":
@@ -159,23 +159,23 @@ public final class ImageFormatDetector {
                         p.rawFile = cur;
                         p.size = cur.length();
                         p.totalBytes = cur.length();
-                        p.label = "系统镜像（" + kind + "）";
+                        p.label = "System image (" + kind + ")";
                         return p;
                     }
                     default:
-                        p.error = "无法识别的格式：" + kind;
+                        p.error = "Unrecognized format: " + kind;
                         return p;
                 }
             }
-            p.error = "嵌套层数过多，无法识别";
+            p.error = "Too many nested archive layers";
             return p;
         } catch (Throwable t) {
-            p.error = "解析失败：" + t.getMessage();
+            p.error = "Failed to parse: " + t.getMessage();
             return p;
         }
     }
 
-    // ---------------- 格式识别 ----------------
+    // ---------------- Format Detection ----------------
 
     public static String sniff(File f) throws IOException {
         try (RandomAccessFile raf = new RandomAccessFile(f, "r")) {
@@ -239,7 +239,7 @@ public final class ImageFormatDetector {
         for (PartFile pf : parts) total += pf.size;
         p.totalBytes = total;
         p.size = total;
-        p.label = "多分区镜像（" + parts.size() + " 个分区）";
+        p.label = "Multi-partition image (" + parts.size() + " partitions)";
     }
 
     private static ArrayList<PartFile> extractArchiveMulti(File src, File cacheDir, boolean zip,
@@ -274,13 +274,13 @@ public final class ImageFormatDetector {
                 pf.file = f;
                 pf.size = n;
                 out.add(pf);
-                log.log("从 zip 提取分区：" + part + "（" + DsuManager.fmtBytes(n) + "）");
-                if ("super".equals(part)) return; // super.img 包含全部分区，无需继续
+                log.log("Extracted partition from zip: " + part + " (" + DsuManager.fmtBytes(n) + ")");
+                if ("super".equals(part)) return; // super.img contains all partitions, no need to continue
             }
         }
     }
 
-    /** 基础 tar 解析（ustar/GNU longname 支持）。 */
+    /** Basic tar parser (supports ustar and GNU longname). */
     private static void extractTarMulti(File src, File cacheDir, ArrayList<PartFile> out,
                                         LogSink log) throws IOException {
         java.util.HashSet<String> seen = new java.util.HashSet<>();
@@ -306,7 +306,7 @@ public final class ImageFormatDetector {
                     raf.readFully(nm);
                     longName = new String(nm, "UTF-8").split("\0")[0];
                 } else if (type == 'x' || type == 'g') {
-                    // pax 头：忽略
+                    // pax header: ignore
                 } else {
                     String part = partitionNameFromEntry(name);
                     if (part != null && seen.add(part)) {
@@ -327,7 +327,7 @@ public final class ImageFormatDetector {
                         pf.file = f;
                         pf.size = f.length();
                         out.add(pf);
-                        log.log("从 tar 提取分区：" + part + "（" + DsuManager.fmtBytes(pf.size) + "）");
+                        log.log("Extracted partition from tar: " + part + " (" + DsuManager.fmtBytes(pf.size) + ")");
                         if ("super".equals(part)) return;
                     }
                 }
@@ -366,7 +366,7 @@ public final class ImageFormatDetector {
         try (GZIPInputStream gz = new GZIPInputStream(new FileInputStream(src))) {
             copyTo(gz, out);
         }
-        log.log("gzip 解压完成");
+        log.log("gzip decompression complete");
         return out;
     }
 
@@ -425,11 +425,11 @@ public final class ImageFormatDetector {
                     raf.seek(raf.getFilePointer() + dataLen);
                 }
                 done += chunkBlocks;
-                if (c % 32 == 0) log.log("sparse 转换：" + DsuManager.fmtBytes(done * blkSize)
+                if (c % 32 == 0) log.log("Converting sparse: " + DsuManager.fmtBytes(done * blkSize)
                         + " / " + DsuManager.fmtBytes(totalBlks * blkSize));
             }
         }
-        log.log("sparse 转 raw 完成");
+        log.log("sparse-to-raw conversion complete");
         return out;
     }
 
@@ -447,7 +447,7 @@ public final class ImageFormatDetector {
             }
             RootShell.Result r = RootShell.runRoot(cmd, 3600);
             if (r.ok() && out.exists() && out.length() > 0) {
-                log.log(tool + " 解压完成");
+                log.log(tool + " decompression complete");
                 return out;
             }
             return null;
@@ -460,7 +460,7 @@ public final class ImageFormatDetector {
         return s.replace("'", "'\\''");
     }
 
-    // ---------------- 工具 ----------------
+    // ---------------- Utilities ----------------
 
     public static void sortPartitions(ArrayList<SuperImage.Partition> parts) {
         parts.sort(Comparator.comparingInt(p -> {

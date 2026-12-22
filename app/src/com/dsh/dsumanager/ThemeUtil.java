@@ -4,7 +4,7 @@ import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Color;
 
-/** Material You：动态取色 / 自定义主题色 / 默认 M3 配色。 */
+/** Material You: dynamic colors / custom theme color / baseline M3 palette. */
 public final class ThemeUtil {
 
     public static final class Palette {
@@ -21,8 +21,8 @@ public final class ThemeUtil {
     }
 
     /**
-     * 应用主题资源（浅色 / 深色）到窗口，让系统 AlertDialog 的标题、消息、按钮
-     * 也跟随应用的亮暗主题；否则浅色下系统对话框仍是白字白底。
+     * Applies light/dark dialog theme to the window so system AlertDialog titles, messages, and buttons
+     * match the app's light/dark theme; otherwise light mode dialogs show white text on white background.
      */
     public static void applyDialogTheme(Context c) {
         if (c == null) return;
@@ -40,7 +40,7 @@ public final class ThemeUtil {
         }
     }
 
-    /** 是否启用“跟随系统莫奈取色”。 */
+    /** Whether "Follow system Monet dynamic colors" is enabled. */
     public static boolean monetEnabled(Context c) {
         return AppPrefs.monet(c) && AppPrefs.seedColor(c) == 0 && isDynamicSupported(c);
     }
@@ -57,7 +57,7 @@ public final class ThemeUtil {
         return baseline(dark);
     }
 
-    // ---------------- 动态取色 ----------------
+    // ---------------- Dynamic Colors ----------------
 
     private static Palette dynamic(Context c, boolean dark) {
         Palette p = new Palette();
@@ -122,7 +122,7 @@ public final class ThemeUtil {
         return p;
     }
 
-    // ---------------- 自定义种子色 ----------------
+    // ---------------- Custom Seed Color ----------------
 
     private static Palette custom(int seed, boolean dark) {
         Palette p = new Palette();
@@ -158,7 +158,7 @@ public final class ThemeUtil {
         return custom(0xFF6750A4, dark);
     }
 
-    // ---------------- 颜色工具 ----------------
+    // ---------------- Color Utilities ----------------
 
     public static int mix(int a, int b, float t) {
         t = Math.max(0f, Math.min(1f, t));
